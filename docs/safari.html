@@ -222,6 +222,39 @@ p {
   padding: 0;
   font-size: 24px;
 }
+#rnd {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px minmax(0, 1.7fr);
+  gap: 4px;
+}
+#rnd button {
+  padding: 0 4px;
+}
+#rnd [data-d] {
+  font-size: 26px;
+}
+#rnd input {
+  width: 100%;
+  height: 48px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--crm);
+  color: var(--blk);
+  text-align: center;
+  font-size: 24px;
+  font-weight: 700;
+  padding: 0;
+  -moz-appearance: textfield;
+  -webkit-appearance: none;
+  appearance: none;
+}
+#rnd input::-webkit-inner-spin-button {
+  display: none;
+}
+#rnd input.off {
+  background: var(--blk2);
+  color: var(--dim);
+}
 #startbar {
   position: fixed;
   inset: auto 0 0;
@@ -264,7 +297,7 @@ p {
 <h2>Joueurs</h2><div id="teams" class="opt"></div><div id="players"></div><button id="addp">Ajouter un joueur</button>
 <h2>Annonces vocales</h2><div class="seg" id="voice"></div>
 <div id="histbox" hidden><h2>Dernières parties</h2><ul id="hist"></ul></div>
-<p id="ver">Version 11 (Safari)</p>
+<p id="ver">Version 12 (Safari)</p>
 </div><div id="startbar"><p id="msg" role="alert"></p><noscript>JavaScript est désactivé dans Safari.</noscript><button id="resume" hidden>Reprendre la partie en cours</button><button id="startcam" class="go">Jouer avec la caméra</button><button id="start">Jouer sans caméra</button></div></main>
 
 <style>
@@ -290,6 +323,18 @@ p {
 }
 #bar button {
   min-height: 44px;
+}
+#leg {
+  white-space: nowrap;
+}
+#title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#leg.last {
+  color: #ffe14d;
+  font-weight: 700;
 }
 #act {
   background: var(--grn);
@@ -1398,6 +1443,7 @@ const Engine = (() => {
   function newLeg(S) {
     const c = S.cfg;
     S.legWin = null;
+    S.limit = false;
     S.sides.forEach((s, i) => {
       s.lt = 0;
       s.score = c.mode === "x01" ? c.start : 0;
@@ -1522,6 +1568,18 @@ const Engine = (() => {
     if (T.darts.length === 3) T.over = true;
     if (T.over) endTurn(S, win);
   }
+  function rank(c, o) {
+    const marks = CRICKET.reduce((a, n) => a + o.marks[n], 0);
+    if (c.mode === "x01") return [-o.score];
+    if (c.mode === "cricket") return c.variant === "noscore" ? [marks] : [c.variant === "cut" ? -o.score : o.score, marks];
+    if (c.mode === "killer") return [o.lives];
+    if (c.mode === "clock") return [o.pos];
+    return [o.score];
+  }
+  const cmp = (a, b) => {
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
+    return 0;
+  };
   function endTurn(S, win) {
     const c = S.cfg, T = S.turn, s = S.sides[S.cur], st = s.st[S.pi];
     st.darts += T.darts.length;
@@ -1530,13 +1588,17 @@ const Engine = (() => {
     st.hits += T.hits;
     st.best = Math.max(st.best, T.pts);
     if (T.pts === 180) st.s180++;
-    if (win === null && (c.mode === "shanghai" || c.mode === "countup")) {
-      const last = S.sides.every((o, i) => o.lt + (i === S.cur ? 1 : 0) >= c.rounds);
-      if (last) {
-        const max = Math.max(...S.sides.map((o) => o.score));
-        S.legWin = S.sides.map((o, i) => i).filter((i) => S.sides[i].score === max);
-        S.over = true;
-        S.winners = S.legWin;
+    if (win === null && c.rounds && S.sides.every((o, i) => c.mode === "killer" && o.lives <= 0 || o.lt + (i === S.cur ? 1 : 0) >= c.rounds)) {
+      const v = S.sides.map((o) => rank(c, o)), top = v.reduce((a, b) => cmp(b, a) > 0 ? b : a);
+      const best = S.sides.map((o, i) => i).filter((i) => cmp(v[i], top) === 0);
+      S.limit = !["shanghai", "countup"].includes(c.mode);
+      if (best.length === 1) win = best[0];
+      else {
+        S.legWin = best;
+        if ((c.legs || 1) === 1 && (c.sets || 1) === 1) {
+          S.over = true;
+          S.winners = best;
+        }
         return;
       }
     }
@@ -2255,11 +2317,24 @@ if (typeof module !== "undefined") module.exports = Vision;
     store.set("set", set);
     const M = MODES[set.mode], o = set.o[set.mode];
     $("modes").innerHTML = Object.entries(MODES).map(([k, m]) => `<button data-k="${k}" aria-pressed="${k === set.mode}">${m.t}</button>`).join("");
+    const R = roundsFor(set.mode);
     $("rule").textContent = [M.r, ...M.opts.map(([k]) => {
       var _a;
       return ((_a = HINT[k]) == null ? void 0 : _a[o[k]]) || "";
-    })].filter(Boolean).join(" ");
-    $("opts").innerHTML = M.opts.map(([k, t]) => `<div class="opt"><span>${t}</span><div class="seg" id="o-${k}"></div></div>`).join("");
+    }), R ? `Après ${R} tour${R > 1 ? "s" : ""}, ${LIMIT[set.mode](o)}.` : ""].filter(Boolean).join(" ");
+    $("opts").innerHTML = `<div class="opt"><span>Nombre de tours</span><div id="rnd"><button data-d="-1" aria-label="Un tour de moins" ${R === 1 ? "disabled" : ""}>−</button><input id="rounds" class="${R ? "" : "off"}" type="number" inputmode="numeric" min="1" max="99" aria-label="Nombre de tours" value="${R || ""}" placeholder="∞"><button data-d="1" aria-label="Un tour de plus" ${R >= (set.mode === "shanghai" ? 20 : 99) ? "disabled" : ""}>+</button><button data-inf aria-pressed="${!R}" ${NEED.includes(set.mode) ? "disabled" : ""}>Sans limite</button></div></div>` + M.opts.map(([k, t]) => `<div class="opt"><span>${t}</span><div class="seg" id="o-${k}"></div></div>`).join("");
+    $("rnd").onclick = (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      set.rounds = b.dataset.d ? Math.max(1, Math.min(99, (R || 20) + (R ? +b.dataset.d : 0))) : R ? 0 : 20;
+      drawHome2();
+    };
+    $("rounds").onchange = (e) => {
+      const n = Math.round(+e.target.value);
+      set.rounds = n >= 1 ? Math.min(99, n) : 20;
+      drawHome2();
+    };
+    $("rounds").onfocus = (e) => e.target.select();
     M.opts.forEach(([k, , l]) => seg2($("o-" + k), l, o[k], (v) => {
       o[k] = v;
       drawHome2();
@@ -2289,7 +2364,9 @@ if (typeof module !== "undefined") module.exports = Vision;
       if (sides.length < 2) return void ($("msg").textContent = "Répartissez les joueurs dans au moins deux équipes.");
     }
     if (set.mode === "killer" && sides.length < 2) return void ($("msg").textContent = "Le Killer se joue à deux ou plus.");
-    const cfg = { mode: set.mode, ...set.o[set.mode], sides };
+    const act = document.activeElement;
+    if (act && act.id === "rounds") act.blur();
+    const cfg = { mode: set.mode, ...set.o[set.mode], rounds: roundsFor(set.mode), sides };
     if (cfg.mode === "killer") {
       const n = [...Engine.ORDER];
       cfg.numbers = sides.map(() => n.splice(Math.random() * n.length | 0, 1)[0]);
@@ -2341,7 +2418,8 @@ if (typeof module !== "undefined") module.exports = Vision;
     saveGame();
     const c = S.cfg, s = S.sides[S.cur], T = S.turn, team = s.players.length > 1 || c.sides.some((q) => q.players.length > 1), done = S.legWin !== null;
     $("title").textContent = title(c);
-    $("leg").textContent = c.legs > 1 || c.sets > 1 ? S.sides.map((q) => (c.sets > 1 ? q.sets + "." : "") + q.legs).join(" – ") : ["shanghai", "countup"].includes(c.mode) ? `${S.round}/${c.rounds}` : "Tour " + S.round;
+    $("leg").textContent = c.legs > 1 || c.sets > 1 ? S.sides.map((q) => (c.sets > 1 ? q.sets + "." : "") + q.legs).join("–") + ` · T${S.round}` + (c.rounds ? "/" + c.rounds : "") : "Tour " + S.round + (c.rounds ? "/" + c.rounds : "");
+    $("leg").classList.toggle("last", !!c.rounds && S.round >= c.rounds);
     $("act").className = done ? "win" : T.bust ? "bust" : "";
     $("who").textContent = S.player + (team ? " · " + s.name.replace("Équipe ", "") : "");
     let big = s.score, sub = "", txt = false, fins = [];
@@ -2367,7 +2445,7 @@ if (typeof module !== "undefined") module.exports = Vision;
     }
     if (c.mode === "shanghai") sub = `Visez le ${S.round}`;
     if (done) {
-      big = "Gagné";
+      big = S.legWin.length > 1 ? "Égalité" : S.limit && S.sides.length < 2 ? "Terminé" : "Gagné";
       txt = true;
       sub = S.legWin.map((i) => S.sides[i].name).map(esc).join(" et ");
     }
@@ -2445,7 +2523,7 @@ if (typeof module !== "undefined") module.exports = Vision;
   }, drawEnd2 = function() {
     const c = S.cfg, w = S.winners.map((i) => S.sides[i].name);
     $("endt").textContent = w.length > 1 ? "Égalité" : S.sides.length > 1 ? w[0] + " gagne" : "Terminé";
-    $("ends").textContent = S.shanghai ? "Shanghai !" : w.length > 1 ? w.join(" et ") : title(c);
+    $("ends").textContent = S.shanghai ? "Shanghai !" : (w.length > 1 ? w.join(" et ") : title(c)) + (S.limit ? ` · limite de ${c.rounds} tours atteinte` : "");
     const x = c.mode === "x01", cu = ["shanghai", "countup"].includes(c.mode);
     const cols = [["Fléch.", (t) => t.darts], [byHits(c) ? "Fléch. qui touchent" : "Moyenne par tour", (t) => rate(t, c) || "–"], ...x || cu ? [["Meilleur tour", (t) => t.best]] : [], ...x ? [["180", (t) => t.s180]] : [], ...cu ? [["Points", (t) => t.pts]] : []];
     $("stats").innerHTML = `<table><thead><tr><th></th>${cols.map((q) => `<th>${q[0]}</th>`).join("")}</tr></thead><tbody>${S.sides.flatMap((s) => s.players.map((n, i) => `<tr><td>${esc(n)}</td>${cols.map((q) => `<td>${q[1](s.st[i])}</td>`).join("")}</tr>`)).join("")}</tbody></table>`;
@@ -2551,13 +2629,14 @@ if (typeof module !== "undefined") module.exports = Vision;
     if ((last == null ? void 0 : last.note) === "killer") say2(S.player + " devient killer");
     if (T.over) say2(T.bust ? "Dépassé" : ["x01", "countup", "shanghai"].includes(c.mode) ? "Total " + T.pts : "Tour terminé");
   }, announceEnd2 = function() {
-    say2(S.over ? S.winners.length > 1 ? "Égalité" : S.sides[S.winners[0]].name + " gagne la partie" : S.sides[S.legWin[0]].name + " gagne la manche");
+    say2(S.over ? S.winners.length > 1 ? "Égalité" : S.sides[S.winners[0]].name + (S.limit && S.sides.length < 2 ? ", partie terminée" : " gagne la partie") : S.legWin.length > 1 ? "Manche nulle" : S.sides[S.legWin[0]].name + " gagne la manche");
   }, speakTurn2 = function(first) {
     const s = S.sides[S.cur];
     let t = S.sides.length > 1 || first ? S.player : "";
     if (S.cfg.mode === "x01" && s.score <= 170) t += `, il reste ${s.score}`;
     if (S.cfg.mode === "clock") t += `, visez le ${tName(Engine.clockTargets(S.cfg)[s.pos])}`;
     if (S.cfg.mode === "shanghai" && S.cur === S.starter) t += `, visez le ${S.round}`;
+    if (S.cfg.rounds > 1 && S.round === S.cfg.rounds && S.cur === S.starter) say2("Dernier tour");
     if (t) say2(t);
   }, camText2 = function() {
     if (!S) return;
@@ -2855,22 +2934,27 @@ if (typeof module !== "undefined") module.exports = Vision;
       ["jump", "Avance", [[false, "1 par touche"], [true, "Double +2, triple +3"]]],
       ["bull", "Finir par le bull", [[false, "Non"], [true, "Oui"]]]
     ] },
-    shanghai: { t: "Shanghai", r: "Un numéro par manche. Simple, double et triple dans le même tour : victoire immédiate.", opts: [["rounds", "Manches", [[7, "1 à 7"], [20, "1 à 20"]]]] },
-    countup: { t: "Count-Up", r: "Marquez le plus de points possible.", opts: [["rounds", "Tours", [[5, "5"], [8, "8"], [10, "10"]]]] }
+    shanghai: { t: "Shanghai", r: "Un numéro par manche. Simple, double et triple dans le même tour : victoire immédiate.", opts: [] },
+    countup: { t: "Count-Up", r: "Marquez le plus de points possible.", opts: [] }
   };
   const HINT = {
     in: { double: "Il faut un double pour commencer à compter." },
     out: { double: "La dernière fléchette doit être un double (le bull compte).", master: "La dernière fléchette doit être un double ou un triple.", single: "N’importe quelle case peut finir." },
     variant: { standard: "Sur un numéro fermé, vous marquez des points tant qu’un adversaire ne l’a pas fermé. Il faut tout fermer et être en tête.", cut: "Sur un numéro fermé, les points vont aux adversaires qui ne l’ont pas fermé. Il faut tout fermer avec le score le plus bas.", noscore: "Le premier qui ferme tout gagne." }
   };
+  const NEED = ["shanghai", "countup"];
+  const roundsFor = (m) => m === "shanghai" ? Math.min(20, set.rounds || 20) : m === "countup" ? set.rounds || 20 : set.rounds;
+  const LIMIT = { x01: () => "le plus petit score gagne", cricket: (o) => o.variant === "noscore" ? "celui qui a le plus de marques gagne" : o.variant === "cut" ? "le score le plus bas gagne" : "le meilleur score gagne", killer: () => "celui qui a le plus de vies gagne", clock: () => "le plus avancé gagne", shanghai: () => "le meilleur score gagne", countup: () => "le meilleur score gagne" };
   const DEF = {
     mode: "x01",
+    rounds: 20,
     voice: "dart",
     teams: false,
     players: [{ n: "Morgan", t: 0 }, { n: "Joueur 2", t: 1 }],
-    o: { x01: { start: 501, in: "single", out: "double", legs: 1, sets: 1 }, cricket: { variant: "standard", legs: 1, sets: 1 }, killer: { lives: 3, zone: "double", self: true }, clock: { zone: "any", jump: false, bull: false }, shanghai: { rounds: 7 }, countup: { rounds: 8 } }
+    o: { x01: { start: 501, in: "single", out: "double", legs: 1, sets: 1 }, cricket: { variant: "standard", legs: 1, sets: 1 }, killer: { lives: 3, zone: "double", self: true }, clock: { zone: "any", jump: false, bull: false }, shanghai: {}, countup: {} }
   };
   let set = store.get("set", null) || DEF, game = store.get("game", null), S = null;
+  if (!(set.rounds >= 0)) set.rounds = 20;
   const saveGame = () => store.set("game", game);
   $("modes").onclick = (e) => {
     const b = e.target.closest("button");

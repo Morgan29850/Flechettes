@@ -41,6 +41,7 @@ h1,h2,p{margin:0}[hidden]{display:none!important}
 .opt{display:grid;grid-template-columns:minmax(90px,.7fr) 2fr;gap:12px;align-items:center;padding:5px 0}
 .pl{display:flex;gap:6px;margin-bottom:6px}.pl input{flex:1;background:var(--blk2);border:0;border-radius:6px;padding:0 14px;height:48px;font-size:20px}
 .pl select{background:var(--blk2);border:0;border-radius:6px;padding:0 8px;width:104px;font-size:18px}.pl button{width:48px;padding:0;font-size:24px}
+#rnd{display:grid;grid-template-columns:48px minmax(0,1fr) 48px minmax(0,1.7fr);gap:4px}#rnd button{padding:0 4px}#rnd [data-d]{font-size:26px}#rnd input{width:100%;height:48px;border:0;border-radius:6px;background:var(--crm);color:var(--blk);text-align:center;font-size:24px;font-weight:700;padding:0;-moz-appearance:textfield;-webkit-appearance:none;appearance:none}#rnd input::-webkit-inner-spin-button{display:none}#rnd input.off{background:var(--blk2);color:var(--dim)}
 #startbar{position:fixed;inset:auto 0 0;padding:10px 16px calc(12px + var(--bot));background:var(--blk);display:grid;gap:6px}#startbar button{width:100%;max-width:720px;margin:auto}
 #hist li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #3a362f}#hist{list-style:none;margin:0;padding:0}#hist span{color:var(--dim)}
 #ver{color:var(--dim);margin-top:24px;font-size:15px}#msg{color:#ffb3a8}
@@ -50,12 +51,12 @@ h1,h2,p{margin:0}[hidden]{display:none!important}
 <h2>Joueurs</h2><div id="teams" class="opt"></div><div id="players"></div><button id="addp">Ajouter un joueur</button>
 <h2>Annonces vocales</h2><div class="seg" id="voice"></div>
 <div id="histbox" hidden><h2>Dernières parties</h2><ul id="hist"></ul></div>
-<p id="ver">Version 11</p>
+<p id="ver">Version 12</p>
 </div><div id="startbar"><p id="msg" role="alert"></p><noscript>JavaScript est désactivé dans Safari.</noscript><button id="resume" hidden>Reprendre la partie en cours</button><button id="startcam" class="go">Jouer avec la caméra</button><button id="start">Jouer sans caméra</button></div></main>
 
 <style>
 #game{display:flex;flex-direction:column;padding:0;height:100vh;height:100dvh;overflow:hidden}
-#bar{display:flex;align-items:center;gap:10px;padding:calc(4px + var(--top)) 12px 4px;color:var(--dim)}#bar b{flex:1;color:var(--crm);font-weight:600}#bar button{min-height:44px}
+#bar{display:flex;align-items:center;gap:10px;padding:calc(4px + var(--top)) 12px 4px;color:var(--dim)}#bar b{flex:1;color:var(--crm);font-weight:600}#bar button{min-height:44px}#leg{white-space:nowrap}#title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#leg.last{color:#ffe14d;font-weight:700}
 #act{background:var(--grn);flex:1 1 0;min-height:108px;container-type:size;display:grid;grid-template:minmax(0,1fr)/minmax(0,1.15fr) minmax(0,1fr);gap:4px;padding:10px 14px;align-items:center;overflow:hidden}
 #act.bust{background:#8d1c22}#act.win{background:var(--crm);color:var(--blk)}
 #who{font-size:28px;font-size:min(32px,17cqh);line-height:1.05;font-weight:700;overflow-wrap:anywhere}

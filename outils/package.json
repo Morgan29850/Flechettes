@@ -1,1 +1,1 @@
-{"name":"flechettes-outils","private":true,"scripts":{"regrouper":"node regrouper.js","tester":"node tests/cible.js && node tests/regles.js && node tests/corrections.js"},"dependencies":{"esbuild":"^0.25.0"}}
+{"name":"flechettes-outils","private":true,"scripts":{"regrouper":"node regrouper.js","tester":"node tests/cible.js && node tests/regles.js && node tests/tours.js && node tests/corrections.js"},"dependencies":{"esbuild":"^0.25.0"}}

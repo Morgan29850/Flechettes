@@ -16,14 +16,19 @@ const MODES = {
     ['lives', 'Vies', [[3, '3'], [5, '5'], [7, '7']]], ['zone', 'Zone', [['double', 'Doubles seuls'], ['any', 'Tout le secteur']]], ['self', 'Se toucher', [[true, 'Coûte une vie'], [false, 'Sans effet']]]]},
   clock: {t:'Tour de l’horloge', r:'Touchez les numéros de 1 à 20, dans l’ordre.', opts:[
     ['zone', 'Zone', [['any', 'Tout'], ['double', 'Doubles'], ['triple', 'Triples']]], ['jump', 'Avance', [[false, '1 par touche'], [true, 'Double +2, triple +3']]], ['bull', 'Finir par le bull', [[false, 'Non'], [true, 'Oui']]]]},
-  shanghai: {t:'Shanghai', r:'Un numéro par manche. Simple, double et triple dans le même tour : victoire immédiate.', opts:[['rounds', 'Manches', [[7, '1 à 7'], [20, '1 à 20']]]]},
-  countup: {t:'Count-Up', r:'Marquez le plus de points possible.', opts:[['rounds', 'Tours', [[5, '5'], [8, '8'], [10, '10']]]]}
+  shanghai: {t:'Shanghai', r:'Un numéro par manche. Simple, double et triple dans le même tour : victoire immédiate.', opts:[]},
+  countup: {t:'Count-Up', r:'Marquez le plus de points possible.', opts:[]}
 };
 const HINT = {in:{double:'Il faut un double pour commencer à compter.'}, out:{double:'La dernière fléchette doit être un double (le bull compte).', master:'La dernière fléchette doit être un double ou un triple.', single:'N’importe quelle case peut finir.'},
   variant:{standard:'Sur un numéro fermé, vous marquez des points tant qu’un adversaire ne l’a pas fermé. Il faut tout fermer et être en tête.', cut:'Sur un numéro fermé, les points vont aux adversaires qui ne l’ont pas fermé. Il faut tout fermer avec le score le plus bas.', noscore:'Le premier qui ferme tout gagne.'}};
-const DEF = {mode:'x01', voice:'dart', teams:false, players:[{n:'Morgan', t:0}, {n:'Joueur 2', t:1}],
-  o:{x01:{start:501, in:'single', out:'double', legs:1, sets:1}, cricket:{variant:'standard', legs:1, sets:1}, killer:{lives:3, zone:'double', self:true}, clock:{zone:'any', jump:false, bull:false}, shanghai:{rounds:7}, countup:{rounds:8}}};
+// Nombre de tours : réglage commun à tous les jeux. 0 = sans limite (impossible au Shanghai et au Count-Up, qui finissent aux tours).
+const NEED = ['shanghai', 'countup'];
+const roundsFor = m => m === 'shanghai' ? Math.min(20, set.rounds || 20) : m === 'countup' ? set.rounds || 20 : set.rounds;
+const LIMIT = {x01:() => 'le plus petit score gagne', cricket:o => o.variant === 'noscore' ? 'celui qui a le plus de marques gagne' : o.variant === 'cut' ? 'le score le plus bas gagne' : 'le meilleur score gagne', killer:() => 'celui qui a le plus de vies gagne', clock:() => 'le plus avancé gagne', shanghai:() => 'le meilleur score gagne', countup:() => 'le meilleur score gagne'};
+const DEF = {mode:'x01', rounds:20, voice:'dart', teams:false, players:[{n:'Morgan', t:0}, {n:'Joueur 2', t:1}],
+  o:{x01:{start:501, in:'single', out:'double', legs:1, sets:1}, cricket:{variant:'standard', legs:1, sets:1}, killer:{lives:3, zone:'double', self:true}, clock:{zone:'any', jump:false, bull:false}, shanghai:{}, countup:{}}};
 let set = store.get('set', null) || DEF, game = store.get('game', null), S = null;
+if (!(set.rounds >= 0)) set.rounds = 20;
 const saveGame = () => store.set('game', game);
 
 function seg(el, list, val, cb) {
@@ -34,8 +39,13 @@ function drawHome() {
   store.set('set', set);
   const M = MODES[set.mode], o = set.o[set.mode];
   $('modes').innerHTML = Object.entries(MODES).map(([k, m]) => `<button data-k="${k}" aria-pressed="${k === set.mode}">${m.t}</button>`).join('');
-  $('rule').textContent = [M.r, ...M.opts.map(([k]) => HINT[k]?.[o[k]] || '')].filter(Boolean).join(' ');
-  $('opts').innerHTML = M.opts.map(([k, t]) => `<div class="opt"><span>${t}</span><div class="seg" id="o-${k}"></div></div>`).join('');
+  const R = roundsFor(set.mode);
+  $('rule').textContent = [M.r, ...M.opts.map(([k]) => HINT[k]?.[o[k]] || ''), R ? `Après ${R} tour${R > 1 ? 's' : ''}, ${LIMIT[set.mode](o)}.` : ''].filter(Boolean).join(' ');
+  $('opts').innerHTML = `<div class="opt"><span>Nombre de tours</span><div id="rnd"><button data-d="-1" aria-label="Un tour de moins" ${R === 1 ? 'disabled' : ''}>−</button><input id="rounds" class="${R ? '' : 'off'}" type="number" inputmode="numeric" min="1" max="99" aria-label="Nombre de tours" value="${R || ''}" placeholder="∞"><button data-d="1" aria-label="Un tour de plus" ${R >= (set.mode === 'shanghai' ? 20 : 99) ? 'disabled' : ''}>+</button><button data-inf aria-pressed="${!R}" ${NEED.includes(set.mode) ? 'disabled' : ''}>Sans limite</button></div></div>`
+    + M.opts.map(([k, t]) => `<div class="opt"><span>${t}</span><div class="seg" id="o-${k}"></div></div>`).join('');
+  $('rnd').onclick = e => { const b = e.target.closest('button'); if (!b) return; set.rounds = b.dataset.d ? Math.max(1, Math.min(99, (R || 20) + (R ? +b.dataset.d : 0))) : R ? 0 : 20; drawHome(); };
+  $('rounds').onchange = e => { const n = Math.round(+e.target.value); set.rounds = n >= 1 ? Math.min(99, n) : 20; drawHome(); };
+  $('rounds').onfocus = e => e.target.select();
   M.opts.forEach(([k, , l]) => seg($('o-' + k), l, o[k], v => { o[k] = v; drawHome(); }));
   $('teams').innerHTML = '<span>Format</span><div class="seg" id="tseg"></div>';
   seg($('tseg'), [[false, 'Chacun pour soi'], [true, 'En équipes']], set.teams, v => { set.teams = v; drawHome(); });
@@ -65,7 +75,8 @@ function newGame() {
     if (sides.length < 2) return void ($('msg').textContent = 'Répartissez les joueurs dans au moins deux équipes.');
   }
   if (set.mode === 'killer' && sides.length < 2) return void ($('msg').textContent = 'Le Killer se joue à deux ou plus.');
-  const cfg = {mode:set.mode, ...set.o[set.mode], sides};
+  const act = document.activeElement; if (act && act.id === 'rounds') act.blur();       // valeur en cours de frappe
+  const cfg = {mode:set.mode, ...set.o[set.mode], rounds:roundsFor(set.mode), sides};
   if (cfg.mode === 'killer') { const n = [...Engine.ORDER]; cfg.numbers = sides.map(() => n.splice(Math.random() * n.length | 0, 1)[0]); }
   launch(cfg); return true;
 }
@@ -116,7 +127,8 @@ function update() {
   S = Engine.replay(game.cfg, game.ev); saveGame();
   const c = S.cfg, s = S.sides[S.cur], T = S.turn, team = s.players.length > 1 || c.sides.some(q => q.players.length > 1), done = S.legWin !== null;
   $('title').textContent = title(c);
-  $('leg').textContent = (c.legs > 1 || c.sets > 1) ? S.sides.map(q => (c.sets > 1 ? q.sets + '.' : '') + q.legs).join(' – ') : ['shanghai', 'countup'].includes(c.mode) ? `${S.round}/${c.rounds}` : 'Tour ' + S.round;
+  $('leg').textContent = (c.legs > 1 || c.sets > 1) ? S.sides.map(q => (c.sets > 1 ? q.sets + '.' : '') + q.legs).join('–') + ` · T${S.round}` + (c.rounds ? '/' + c.rounds : '') : 'Tour ' + S.round + (c.rounds ? '/' + c.rounds : '');
+  $('leg').classList.toggle('last', !!c.rounds && S.round >= c.rounds);
   $('act').className = done ? 'win' : T.bust ? 'bust' : '';
   $('who').textContent = S.player + (team ? ' · ' + s.name.replace('Équipe ', '') : '');
   let big = s.score, sub = '', txt = false, fins = [];
@@ -130,7 +142,7 @@ function update() {
   if (c.mode === 'killer') { big = s.num; sub = `<span class="lf">${life(s, c)}</span> ` + (s.killer ? 'Visez les autres' : c.zone === 'double' ? `Touchez le double ${s.num}` : `Touchez le ${s.num}`); }
   if (c.mode === 'clock') { const t = Engine.clockTargets(c)[s.pos]; big = t ? tName(t) : 'Fini'; txt = !(t < 25); sub = ({any:'Visez ce numéro', double:'Visez le double', triple:t === 25 ? 'Visez le centre' : 'Visez le triple'})[c.zone]; }
   if (c.mode === 'shanghai') sub = `Visez le ${S.round}`;
-  if (done) { big = 'Gagné'; txt = true; sub = S.legWin.map(i => S.sides[i].name).map(esc).join(' et '); }
+  if (done) { big = S.legWin.length > 1 ? 'Égalité' : S.limit && S.sides.length < 2 ? 'Terminé' : 'Gagné'; txt = true; sub = S.legWin.map(i => S.sides[i].name).map(esc).join(' et '); }
   $('big').textContent = big; $('big').classList.toggle('txt', txt); $('sub').innerHTML = sub;
   $('draw').innerHTML = boardSVG(T.darts.map(dotFor).join(''));
   // Finish proposés : le plus simple en grand, les variantes dessous.
@@ -188,7 +200,7 @@ function avg(q, pi) {
 function drawEnd() {
   const c = S.cfg, w = S.winners.map(i => S.sides[i].name);
   $('endt').textContent = w.length > 1 ? 'Égalité' : S.sides.length > 1 ? w[0] + ' gagne' : 'Terminé';
-  $('ends').textContent = S.shanghai ? 'Shanghai !' : w.length > 1 ? w.join(' et ') : title(c);
+  $('ends').textContent = S.shanghai ? 'Shanghai !' : (w.length > 1 ? w.join(' et ') : title(c)) + (S.limit ? ` · limite de ${c.rounds} tours atteinte` : '');
   const x = c.mode === 'x01', cu = ['shanghai', 'countup'].includes(c.mode);
   const cols = [['Fléch.', t => t.darts], [byHits(c) ? 'Fléch. qui touchent' : 'Moyenne par tour', t => rate(t, c) || '–'], ...(x || cu ? [['Meilleur tour', t => t.best]] : []), ...(x ? [['180', t => t.s180]] : []), ...(cu ? [['Points', t => t.pts]] : [])];
   $('stats').innerHTML = `<table><thead><tr><th></th>${cols.map(q => `<th>${q[0]}</th>`).join('')}</tr></thead><tbody>${S.sides.flatMap(s => s.players.map((n, i) => `<tr><td>${esc(n)}</td>${cols.map(q => `<td>${q[1](s.st[i])}</td>`).join('')}</tr>`)).join('')}</tbody></table>`;
@@ -274,12 +286,13 @@ function announce(d) {
   if (last?.note === 'killer') say(S.player + ' devient killer');
   if (T.over) say(T.bust ? 'Dépassé' : ['x01', 'countup', 'shanghai'].includes(c.mode) ? 'Total ' + T.pts : 'Tour terminé');
 }
-function announceEnd() { say(S.over ? (S.winners.length > 1 ? 'Égalité' : S.sides[S.winners[0]].name + ' gagne la partie') : S.sides[S.legWin[0]].name + ' gagne la manche'); }
+function announceEnd() { say(S.over ? (S.winners.length > 1 ? 'Égalité' : S.sides[S.winners[0]].name + (S.limit && S.sides.length < 2 ? ', partie terminée' : ' gagne la partie')) : S.legWin.length > 1 ? 'Manche nulle' : S.sides[S.legWin[0]].name + ' gagne la manche'); }
 function speakTurn(first) {
   const s = S.sides[S.cur]; let t = S.sides.length > 1 || first ? S.player : '';
   if (S.cfg.mode === 'x01' && s.score <= 170) t += `, il reste ${s.score}`;
   if (S.cfg.mode === 'clock') t += `, visez le ${tName(Engine.clockTargets(S.cfg)[s.pos])}`;
   if (S.cfg.mode === 'shanghai' && S.cur === S.starter) t += `, visez le ${S.round}`;
+  if (S.cfg.rounds > 1 && S.round === S.cfg.rounds && S.cur === S.starter) say('Dernier tour');
   if (t) say(t);
 }
 

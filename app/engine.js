@@ -13,7 +13,7 @@ const Engine = (() => {
   }
   function newLeg(S) {
     const c = S.cfg;
-    S.legWin = null;
+    S.legWin = null; S.limit = false;
     S.sides.forEach((s, i) => {
       s.lt = 0;
       s.score = c.mode === 'x01' ? c.start : 0;
@@ -102,16 +102,30 @@ const Engine = (() => {
     if (T.darts.length === 3) T.over = true;
     if (T.over) endTurn(S, win);
   }
+  // Valeur d'un joueur à la limite de tours, du critère le plus important au moins important ; le plus grand gagne.
+  function rank(c, o) {
+    const marks = CRICKET.reduce((a, n) => a + o.marks[n], 0);
+    if (c.mode === 'x01') return [-o.score];
+    if (c.mode === 'cricket') return c.variant === 'noscore' ? [marks] : [c.variant === 'cut' ? -o.score : o.score, marks];
+    if (c.mode === 'killer') return [o.lives];
+    if (c.mode === 'clock') return [o.pos];
+    return [o.score];
+  }
+  const cmp = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
   function endTurn(S, win) {
     const c = S.cfg, T = S.turn, s = S.sides[S.cur], st = s.st[S.pi];
     st.darts += T.darts.length; st.pts += T.pts; st.turns++; st.hits += T.hits;
     st.best = Math.max(st.best, T.pts); if (T.pts === 180) st.s180++;
-    if (win === null && (c.mode === 'shanghai' || c.mode === 'countup')) {
-      const last = S.sides.every((o, i) => o.lt + (i === S.cur ? 1 : 0) >= c.rounds);
-      if (last) {
-        const max = Math.max(...S.sides.map(o => o.score));
-        S.legWin = S.sides.map((o, i) => i).filter(i => S.sides[i].score === max);
-        S.over = true; S.winners = S.legWin; return;
+    // Nombre de tours maximum (par manche) : quand tous les joueurs encore en jeu l'ont atteint, on départage.
+    if (win === null && c.rounds && S.sides.every((o, i) => (c.mode === 'killer' && o.lives <= 0) || o.lt + (i === S.cur ? 1 : 0) >= c.rounds)) {
+      const v = S.sides.map(o => rank(c, o)), top = v.reduce((a, b) => cmp(b, a) > 0 ? b : a);
+      const best = S.sides.map((o, i) => i).filter(i => cmp(v[i], top) === 0);
+      S.limit = !['shanghai', 'countup'].includes(c.mode);
+      if (best.length === 1) win = best[0];
+      else {                                          // égalité : manche nulle, ou partie nulle si elle n'a qu'une manche
+        S.legWin = best;
+        if ((c.legs || 1) === 1 && (c.sets || 1) === 1) { S.over = true; S.winners = best; }
+        return;
       }
     }
     if (win !== null) {
