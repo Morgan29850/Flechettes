@@ -281,6 +281,7 @@ function camText() {
 // Certains iPhone (iOS 16 et 17, depuis l'icône d'accueil) ne répondent jamais à la demande de caméra, sans erreur.
 // D'où : retour visible immédiat, délai maximal, demandes de plus en plus simples et diagnostic lisible.
 let tries = 0, step = '', session = 0;
+const HERE = location.host + location.pathname.replace(/[^/]*$/, '');      // l'application peut être dans un sous-dossier
 const standalone = () => !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode:standalone)').matches));
 const pause = ms => new Promise(r => setTimeout(r, ms));
 async function startCam() {
@@ -364,12 +365,12 @@ function camHelp(e) {
     : n === 'NotSecure' ? ['Adresse non sécurisée', ['Ouvrez l’adresse qui commence par https://.']]
     : n === 'Unsupported' ? ['Ce navigateur ne donne pas accès à la caméra', ['Ouvrez l’adresse dans Safari, et non depuis WhatsApp, Messenger ou une autre application.']]
     : n === 'NotFoundError' ? ['Aucune caméra trouvée', ['Redémarrez le téléphone, puis réessayez.']]
-    : app ? ['La caméra ne répond pas', ['C’est un défaut connu de certains iPhone quand l’application est ouverte depuis l’écran d’accueil. Elle marche en général dans Safari.', 'Touchez « Ouvrir dans Safari ». Si rien ne se passe, ouvrez Safari et tapez : ' + location.host + '/safari.html', 'Depuis cette page Safari, ajoutez une nouvelle icône à l’écran d’accueil et supprimez l’ancienne.']]
+    : app ? ['La caméra ne répond pas', ['C’est un défaut connu de certains iPhone quand l’application est ouverte depuis l’écran d’accueil. Elle marche en général dans Safari.', 'Touchez « Ouvrir dans Safari ». Si rien ne se passe, ouvrez Safari et tapez : ' + HERE + 'safari.html', 'Depuis cette page Safari, ajoutez une nouvelle icône à l’écran d’accueil et supprimez l’ancienne.']]
     : ['La caméra ne démarre pas', ['Touchez « Réessayer ».', 'Si cela continue, fermez complètement Safari ou l’application, puis rouvrez-la.']];
   $('cet').textContent = t; $('ces').innerHTML = l.map(q => `<li>${esc(q)}</li>`).join('');
   const os = (navigator.userAgent.match(/OS (\d+[_\d]*)/) || [])[1];
   $('cec').textContent = `Code : ${n}${e?.message && e.message !== n ? ' – ' + e.message : ''} · étape : ${step} · iOS ${os ? os.replace(/_/g, '.') : '?'} · ${app ? 'écran d’accueil' : 'navigateur'} · ${$('ver').textContent}`;
-  $('cesaf').hidden = !app; $('cesaf').href = 'x-safari-https://' + location.host + '/safari.html';
+  $('cesaf').hidden = !app; $('cesaf').href = 'x-safari-https://' + HERE + 'safari.html';
   $('camerr').hidden = false;
 }
 $('cer').onclick = () => { $('camerr').hidden = true; openCalib(); }; $('cex').onclick = () => { $('camerr').hidden = true; };
