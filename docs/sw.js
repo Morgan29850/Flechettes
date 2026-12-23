@@ -1,5 +1,5 @@
 // Hors connexion : réseau d'abord, copie locale sinon.
-const C = 'flechettes-10', F = ['./', 'index.html', 'safari.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const C = 'flechettes-11', F = ['./', 'index.html', 'safari.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => Promise.all(F.map(f => c.add(f).catch(() => {}))))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

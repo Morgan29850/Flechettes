@@ -264,7 +264,7 @@ p {
 <h2>Joueurs</h2><div id="teams" class="opt"></div><div id="players"></div><button id="addp">Ajouter un joueur</button>
 <h2>Annonces vocales</h2><div class="seg" id="voice"></div>
 <div id="histbox" hidden><h2>Dernières parties</h2><ul id="hist"></ul></div>
-<p id="ver">Version 10 (Safari)</p>
+<p id="ver">Version 11 (Safari)</p>
 </div><div id="startbar"><p id="msg" role="alert"></p><noscript>JavaScript est désactivé dans Safari.</noscript><button id="resume" hidden>Reprendre la partie en cours</button><button id="startcam" class="go">Jouer avec la caméra</button><button id="start">Jouer sans caméra</button></div></main>
 
 <style>
@@ -703,6 +703,311 @@ thead b {
     font-size: 22px;
   }
 }
+#barcam,
+#keys,
+#fin {
+  display: none;
+}
+#game.man #barcam {
+  display: block;
+}
+#game.man #cam,
+#game.man #miss,
+#game.man #kb {
+  display: none;
+}
+#game.man #others {
+  order: 1;
+  max-height: none;
+  overflow: visible;
+  flex: none;
+}
+#game.man #act {
+  order: 2;
+  min-height: 72px;
+  padding: 6px 14px;
+}
+#game.man #slots {
+  order: 3;
+}
+#game.man #keys {
+  order: 4;
+  display: grid;
+  gap: 5px;
+  padding: 4px 12px;
+}
+#game.man #btns {
+  order: 5;
+  grid-template-columns: 1fr 1.15fr 1.9fr;
+}
+#others .chips {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+.chip {
+  background: var(--blk2);
+  padding: 5px 4px 6px;
+  text-align: center;
+  line-height: 1.05;
+}
+.chip span,
+.chip small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chip span {
+  font-size: 18px;
+  color: var(--dim);
+}
+.chip b {
+  display: block;
+  font-size: 34px;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.chip small {
+  font-size: 14px;
+  color: var(--dim);
+}
+.chip.me {
+  background: var(--grn);
+  box-shadow: inset 0 -4px var(--crm);
+}
+.chip.me span,
+.chip.me small {
+  color: var(--crm);
+}
+.chip.out {
+  opacity: .35;
+}
+#others .chip .lf {
+  display: flex;
+  justify-content: center;
+  height: 14px;
+  margin-top: 2px;
+}
+.chip .lf i {
+  width: 8px;
+  height: 14px;
+}
+#kmult button {
+  min-height: 44px;
+  font-size: 20px;
+}
+#knums {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+#knums button {
+  font-size: 25px;
+  min-height: 44px;
+  padding: 0;
+  background: #3a362f;
+}
+#knums .zero {
+  grid-column: span 3;
+  font-size: 21px;
+}
+#knums .tgt {
+  background: var(--grn2);
+  color: #fff;
+}
+#knums.crk {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#knums.crk .zero {
+  grid-column: auto;
+}
+#game.man #btns button {
+  min-height: 52px;
+  font-size: 20px;
+}
+#game.man #btns #next {
+  grid-column: auto;
+  font-size: 22px;
+}
+#next.soft {
+  background: #3a362f;
+  color: var(--crm);
+}
+#game.man #fin:not([hidden]) {
+  display: grid;
+  gap: 3px;
+  align-content: center;
+  align-self: stretch;
+  border-radius: 8px;
+  background: var(--crm);
+  color: var(--blk);
+  padding: 4px 10px;
+  line-height: 1.1;
+  overflow: hidden;
+}
+#fin small {
+  font-size: 15px;
+  font-weight: 600;
+}
+#fin b {
+  font-size: 27px;
+  font-size: min(27px, 24cqh);
+  line-height: 1.05;
+}
+#fin span {
+  font-size: 18px;
+  font-weight: 600;
+}
+#game.man.tab #act {
+  min-height: 58px;
+}
+#game.man.tab #pts {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  grid-column: 1/-1;
+}
+#game.man.tab #bd {
+  display: none;
+}
+#game.man.tab #who {
+  font-size: 27px;
+}
+#game.man.tab #sub {
+  font-size: 19px;
+}
+#game.man.tab #big {
+  font-size: 44px;
+  font-size: min(60px, 64cqh);
+  margin: 0;
+  order: 3;
+  margin-left: auto;
+}
+#game.man.tab #big.txt {
+  font-size: 34px;
+}
+#game.man.fini #act {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+}
+@media (orientation: portrait) and (max-height: 575px) {
+  #game.man #slots button {
+    min-height: 46px;
+    font-size: 26px;
+  }
+  #game.man #slots div {
+    font-size: 24px;
+  }
+  #game.man #slots div small {
+    font-size: 12px;
+    margin-top: 0;
+  }
+  #game.man #act {
+    min-height: 64px;
+  }
+  #game.man.tab #act {
+    min-height: 44px;
+  }
+  #game.man #others td {
+    height: 19px;
+    font-size: 17px;
+  }
+  #game.man #others td svg {
+    width: 15px;
+    height: 15px;
+  }
+  #kmult button {
+    min-height: 38px !important;
+  }
+  .chip small {
+    display: none;
+  }
+  .chip small.vies {
+    display: block;
+  }
+  #game.man #fin span + span {
+    display: none;
+  }
+  #fin small {
+    font-size: 13px;
+  }
+}
+@media (orientation: portrait) and (max-height: 640px) {
+  #knums button {
+    min-height: 41px;
+  }
+  #game.man #fin:not([hidden]) {
+    gap: 0;
+    padding: 2px 10px;
+  }
+  #fin span {
+    font-size: 17px;
+  }
+  #game.man #btns button {
+    min-height: 48px;
+  }
+  .chip b {
+    font-size: 29px;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  #game.man {
+    grid-template: auto auto minmax(0, 1fr) auto/1.05fr 1fr;
+  }
+  #game.man #others {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  #game.man #act {
+    grid-column: 1;
+    grid-row: 3;
+    min-height: 0;
+  }
+  #game.man #slots {
+    grid-column: 1;
+    grid-row: 4;
+  }
+  #game.man #keys {
+    grid-column: 2;
+    grid-row: 2/4;
+    align-content: center;
+    padding: 2px 12px 2px 8px;
+  }
+  #game.man #btns {
+    grid-column: 2;
+    grid-row: 4;
+    padding-left: 8px;
+  }
+  #game.man .chip {
+    padding: 2px 4px 4px;
+  }
+  #game.man .chip b {
+    font-size: 26px;
+  }
+  #game.man .chip span {
+    font-size: 15px;
+  }
+  #game.man .chip small {
+    display: none;
+  }
+  #game.man .chip small.vies {
+    display: block;
+  }
+  #game.man #slots button {
+    min-height: 54px;
+    font-size: 27px;
+  }
+  #knums button {
+    min-height: 40px;
+  }
+  #kmult button {
+    min-height: 40px;
+  }
+  #knums.crk button {
+    min-height: 58px;
+  }
+}
 #pad {
   position: fixed;
   inset: auto 0 0;
@@ -971,10 +1276,11 @@ thead b {
 }
 </style>
 <main id="game" class="screen" hidden>
-<div id="bar"><button id="quit">Quitter</button><b id="title"></b><span id="leg"></span></div>
-<section id="act"><div id="pts"><div id="who"></div><div id="big"></div><div id="sub"></div></div><div id="bd"><div id="draw"></div><canvas id="live" hidden role="img" aria-label="Image en direct de la cible"></canvas><button id="zoom" hidden>Agrandir</button></div></section>
+<div id="bar"><button id="quit">Quitter</button><b id="title"></b><span id="leg"></span><button id="barcam">Caméra</button></div>
+<section id="act"><div id="pts"><div id="who"></div><div id="big"></div><div id="sub"></div></div><div id="bd"><div id="draw"></div><canvas id="live" hidden role="img" aria-label="Image en direct de la cible"></canvas><button id="zoom" hidden>Agrandir</button></div><div id="fin" aria-live="polite" hidden></div></section>
 <section id="slots" aria-label="Fléchettes du tour"></section><section id="others"></section>
 <section id="cam"><i id="dot"></i><span id="camtxt" aria-live="polite">Saisie à la main</span><button id="cambtn">Caméra</button></section>
+<section id="keys" aria-label="Saisie des fléchettes"><div class="seg" id="kmult"></div><div id="knums"></div></section>
 <section id="btns"><button id="undo">Annuler</button><button id="back">Correction</button><button id="miss">Raté</button><button id="kb">Saisir</button><button id="next" class="go" hidden>Joueur suivant</button></section>
 <section id="past" hidden><div class="hd"><b>Correction</b><button id="pastx">Fermer</button></div><p>Touchez une fléchette pour la corriger. Les scores sont recalculés.</p><div id="turns"></div></section>
 <section id="pad" hidden><div class="hd"><b id="padt"></b><button id="padx">Fermer</button></div><div id="alts"></div><div class="seg" id="mult"></div><div id="nums"></div><div id="warn" role="alert" hidden><p id="warnt"></p><div><button id="warnok" class="go">Corriger quand même</button><button id="warnno">Ne rien changer</button></div></div></section>
@@ -1319,6 +1625,40 @@ const Engine = (() => {
     if (score <= darts * 60) for (let k = 1; k <= darts && !res; k++) res = best(score, k);
     return memo[key] = res && [...res.p.slice(0, -1).sort((a, b) => b.v - a.v), res.p[res.p.length - 1]];
   }
+  const lists = {};
+  function checkouts(score, darts, out, max = 3) {
+    const key = score + "/" + darts + "/" + out;
+    if (!lists[key]) {
+      const first = checkout(score, darts, out), res = [], seen = /* @__PURE__ */ new Set(), id = (p) => p.map((s) => s.n + "x" + s.m).join();
+      if (first) {
+        const fin = (s) => out === "single" || s.m === 2 || out === "master" && s.m === 3, all = [];
+        for (let k = first.length; k <= Math.min(darts, first.length + 1); k++) {
+          const go = (r, left, p, q) => {
+            if (left === 1) {
+              for (const s of SHOTS) if (s.v === r && fin(s)) all.push({ k, q: q + cost(s, true), p: [...p, s] });
+              return;
+            }
+            for (const s of SHOTS) if (r - s.v > 0 && r - s.v <= (left - 1) * 60 && (!p.length || s.v < p[p.length - 1].v || s.v === p[p.length - 1].v && s.m <= p[p.length - 1].m)) go(r - s.v, left - 1, [...p, s], q + cost(s, false));
+          };
+          go(score, k, [], 0);
+        }
+        all.sort((a, b) => a.k - b.k || a.q - b.q);
+        res.push(first);
+        seen.add(id(first));
+        const used = /* @__PURE__ */ new Set([id(first.slice(-1))]);
+        for (const pass of [1, 2]) for (const a of all) {
+          const last = id(a.p.slice(-1));
+          if (res.length >= 4 || seen.has(id(a.p)) || pass === 1 && used.has(last)) continue;
+          if (a.p.some((s, i) => i < a.p.length - 1 && s.m === 2 && s.n !== 25)) continue;
+          res.push(a.p);
+          seen.add(id(a.p));
+          used.add(last);
+        }
+      }
+      lists[key] = res;
+    }
+    return lists[key].slice(0, max);
+  }
   function amend(cfg, events, pos, d, fill) {
     const ev = events.slice(), nu = { t: "d", n: d.n, m: d.m };
     if (fill === void 0) ev[pos] = nu;
@@ -1338,7 +1678,7 @@ const Engine = (() => {
     const d = S.turn.darts[S.turn.darts.length - 1];
     return d.i < 0 ? ev.length : d.i + 1;
   };
-  return { ORDER, CRICKET, amend, replay, checkout, clockTargets };
+  return { ORDER, CRICKET, amend, replay, checkout, checkouts, clockTargets };
 })();
 if (typeof module !== "undefined") module.exports = Engine;
 </script>
@@ -2004,10 +2344,11 @@ if (typeof module !== "undefined") module.exports = Vision;
     $("leg").textContent = c.legs > 1 || c.sets > 1 ? S.sides.map((q) => (c.sets > 1 ? q.sets + "." : "") + q.legs).join(" – ") : ["shanghai", "countup"].includes(c.mode) ? `${S.round}/${c.rounds}` : "Tour " + S.round;
     $("act").className = done ? "win" : T.bust ? "bust" : "";
     $("who").textContent = S.player + (team ? " · " + s.name.replace("Équipe ", "") : "");
-    let big = s.score, sub = "", txt = false;
+    let big = s.score, sub = "", txt = false, fins = [];
     if (c.mode === "x01") {
       const co = !T.over && s.open && Engine.checkout(s.score, 3 - T.darts.length, c.out);
-      sub = T.bust ? "Dépassé, le tour ne compte pas" : co ? co.map((q) => lab(q)).join("  ") : !s.open ? "Il faut un double pour entrer" : "";
+      if (co) fins = Engine.checkouts(s.score, 3 - T.darts.length, c.out);
+      sub = T.bust ? "Dépassé, le tour ne compte pas" : co ? cam.on ? co.map((q) => lab(q)).join("  ") : "" : !s.open ? "Il faut un double pour entrer" : !T.over && s.score <= 170 ? "Pas de finish ce tour" : "";
     }
     if (c.mode === "cricket") sub = c.variant === "noscore" ? "" : c.variant === "cut" ? "Le plus bas gagne" : "points";
     if (c.mode === "cricket" && c.variant === "noscore") {
@@ -2034,6 +2375,12 @@ if (typeof module !== "undefined") module.exports = Vision;
     $("big").classList.toggle("txt", txt);
     $("sub").innerHTML = sub;
     $("draw").innerHTML = boardSVG2(T.darts.map(dotFor2).join(""));
+    $("fin").hidden = !fins.length;
+    const way = (f) => f.map(lab).join(" · ");
+    $("fin").innerHTML = fins.length ? `<small>Finish possible</small><b>${way(fins[0])}</b>${fins.slice(1).map((f) => `<span>ou ${way(f)}</span>`).join("")}` : "";
+    $("game").classList.toggle("fini", fins.length > 0);
+    $("bd").hidden = !cam.on && fins.length > 0;
+    $("game").classList.toggle("tab", c.mode === "cricket");
     const pct = byHits(c), live = avg2(s, S.pi) || (pct ? "0 %" : "0,0");
     $("slots").innerHTML = [0, 1, 2].map((i) => {
       var _a, _b;
@@ -2046,13 +2393,19 @@ if (typeof module !== "undefined") module.exports = Vision;
       $("others").style.cssText = "max-height:none;flex-shrink:0";
     } else {
       $("others").style.cssText = "";
-      $("others").innerHTML = S.sides.length < 2 ? "" : S.sides.map((q, i) => {
+      $("others").innerHTML = S.sides.length < 2 ? "" : !cam.on ? `<div class="chips">${S.sides.map((q, i) => {
+        const v = c.mode === "killer" ? q.num : c.mode === "clock" ? tName(Engine.clockTargets(c)[q.pos] || "✓") : q.score, a = avg2(q);
+        return `<div class="chip ${i === S.cur ? "me" : ""} ${c.mode === "killer" && !q.lives ? "out" : ""}"><span>${esc(q.name)}</span><b>${v}</b><small class="${c.mode === "killer" ? "vies" : ""}">${c.mode === "killer" ? `<span class="lf">${life(q, c)}</span>` : a ? (byHits(c) ? "" : "moy. ") + a : "&nbsp;"}</small></div>`;
+      }).join("")}</div>` : S.sides.map((q, i) => {
         const v = c.mode === "killer" ? `<span class="lf">${life(q, c)}</span><b>${q.num}</b>` : c.mode === "clock" ? `<b>${tName(Engine.clockTargets(c)[q.pos] || "✓")}</b>` : `<b>${q.score}</b>`;
         const a = avg2(q);
         return `<div class="row ${i === S.cur ? "me" : ""} ${c.mode === "killer" && !q.lives ? "out" : ""}"><span class="n">${esc(q.name)}</span><small>${q.killer ? "killer · " : ""}${a && !byHits(c) ? "moy. " : ""}${a}</small>${v}</div>`;
       }).join("");
     }
-    $("next").hidden = !(T.over || done);
+    $("next").hidden = cam.on && !(T.over || done);
+    $("next").disabled = S.over;
+    $("next").classList.toggle("soft", !(T.over || done));
+    drawKeys2();
     $("btns").classList.toggle("over", T.over || done);
     $("next").textContent = done ? "Manche suivante" : S.sides.length > 1 ? "Joueur suivant" : "Tour suivant";
     $("undo").disabled = !game.ev.length;
@@ -2067,6 +2420,17 @@ if (typeof module !== "undefined") module.exports = Vision;
     }
     camText2();
     layout2();
+  }, drawKeys2 = function() {
+    if (cam.on) return;
+    const c = S.cfg, s = S.sides[S.cur], off = S.turn.over || S.legWin !== null ? "disabled" : "", crk = c.mode === "cricket";
+    seg2($("kmult"), [[1, "Simple"], [2, "Double"], [3, "Triple"]], kmul, (v) => {
+      kmul = v;
+      drawKeys2();
+    });
+    const tgt = c.mode === "clock" ? [Engine.clockTargets(c)[s.pos]] : c.mode === "shanghai" ? [S.round] : c.mode === "killer" ? s.killer ? S.sides.filter((q) => q !== s && q.lives).map((q) => q.num) : [s.num] : [];
+    const key = (n, t, k = "") => `<button data-n="${n}" class="${k} ${tgt.includes(n) ? "tgt" : ""}" ${off || (n === 25 && kmul === 3 ? "disabled" : "")}>${t}</button>`;
+    $("knums").className = crk ? "crk" : "";
+    $("knums").innerHTML = (crk ? [20, 19, 18, 17, 16, 15] : [...Array(20).keys()].map((i) => i + 1)).map((n) => key(n, n)).join("") + key(25, kmul === 2 ? "Bull" : "25") + key(0, "Raté", "zero");
   }, avg2 = function(q, pi) {
     const t = { darts: 0, pts: 0, hits: 0 }, add = (d, p, h) => {
       t.darts += d;
@@ -2206,6 +2570,7 @@ if (typeof module !== "undefined") module.exports = Vision;
   }, layout2 = function() {
     const g = $("game"), on = cam.on, tall = innerHeight > innerWidth;
     g.classList.toggle("live", on);
+    g.classList.toggle("man", !on);
     g.classList.toggle("zoom", on && zoom);
     $("live").hidden = $("zoom").hidden = !on;
     $("draw").hidden = on;
@@ -2451,7 +2816,7 @@ if (typeof module !== "undefined") module.exports = Vision;
       camText2();
     }
   };
-  var seg = seg2, drawHome = drawHome2, newGame = newGame2, launch = launch2, show = show2, boardSVG = boardSVG2, dotFor = dotFor2, update = update2, avg = avg2, drawEnd = drawEnd2, addDart = addDart2, nextTurn = nextTurn2, openPad = openPad2, drawPad = drawPad2, pick = pick2, drawPast = drawPast2, say = say2, unlockVoice = unlockVoice2, announce = announce2, announceEnd = announceEnd2, speakTurn = speakTurn2, camText = camText2, layout = layout2, liveView = liveView2, stopCam = stopCam2, camHelp = camHelp2, defPts = defPts2, drawKind = drawKind2, grab = grab2, autoFit = autoFit2, pose = pose2, hint = hint2, loopView = loopView2, watch = watch2, seen = seen2;
+  var seg = seg2, drawHome = drawHome2, newGame = newGame2, launch = launch2, show = show2, boardSVG = boardSVG2, dotFor = dotFor2, update = update2, drawKeys = drawKeys2, avg = avg2, drawEnd = drawEnd2, addDart = addDart2, nextTurn = nextTurn2, openPad = openPad2, drawPad = drawPad2, pick = pick2, drawPast = drawPast2, say = say2, unlockVoice = unlockVoice2, announce = announce2, announceEnd = announceEnd2, speakTurn = speakTurn2, camText = camText2, layout = layout2, liveView = liveView2, stopCam = stopCam2, camHelp = camHelp2, defPts = defPts2, drawKind = drawKind2, grab = grab2, autoFit = autoFit2, pose = pose2, hint = hint2, loopView = loopView2, watch = watch2, seen = seen2;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
   const store = { get(k, d) {
@@ -2553,6 +2918,14 @@ if (typeof module !== "undefined") module.exports = Vision;
   const mark = (n) => n ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">${MK[n]}</svg>` : "";
   const title = (c) => ({ x01: `${c.start}` + (c.in === "double" ? " · double in" : "") + ({ double: " · double out", master: " · master out" }[c.out] || ""), cricket: { standard: "Cricket", cut: "Cricket Cut-Throat", noscore: "Cricket sans points" }[c.variant], killer: "Killer", clock: "Tour de l’horloge", shanghai: "Shanghai", countup: "Count-Up" })[c.mode];
   const tName = (n) => n === 25 ? "Bull" : n;
+  let kmul = 1;
+  $("knums").onclick = (e) => {
+    const b = e.target.closest("button");
+    if (!b || b.disabled) return;
+    const n = +b.dataset.n, m = n ? kmul : 0;
+    kmul = 1;
+    if (!addDart2({ n, m })) drawKeys2();
+  };
   const life = (s, c) => Array.from({ length: c.lives }, (_, i) => `<i class="${i < s.lives ? "" : "x"}"></i>`).join("");
   const byHits = (c) => ["cricket", "killer", "clock"].includes(c.mode);
   const rate = (t, c) => !t.darts ? "" : byHits(c) ? Math.round(t.hits / t.darts * 100) + " %" : (t.pts / t.darts * 3).toFixed(1).replace(".", ",");
@@ -2740,7 +3113,7 @@ if (typeof module !== "undefined") module.exports = Vision;
     got.getVideoTracks()[0].onended = () => {
       if (cam.stream === got) {
         stopCam2();
-        camText2();
+        if (S) update2();
       }
     };
   }
@@ -2753,7 +3126,7 @@ if (typeof module !== "undefined") module.exports = Vision;
   addEventListener("resize", () => {
     if (S && !$("game").hidden) layout2();
   });
-  $("cambtn").onclick = () => openCalib();
+  $("cambtn").onclick = $("barcam").onclick = () => openCalib();
   $("cer").onclick = () => {
     $("camerr").hidden = true;
     openCalib();
@@ -2783,7 +3156,7 @@ if (typeof module !== "undefined") module.exports = Vision;
     $("video").classList.remove("big");
     if (err) {
       cam.stream = null;
-      camText2();
+      update2();
       if (err.name !== "Cancel") camHelp2(err);
       return;
     }

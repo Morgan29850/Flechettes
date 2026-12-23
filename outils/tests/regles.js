@@ -39,3 +39,7 @@ const f=(n,o='double',d=3)=>{const q=E.checkout(n,d,o);return q&&q.map(z=>'SDT'[
 for(const n of [169,168,166,165,163,162,159])A.equal(f(n),null);
 for(let n=2;n<=170;n++){const q=E.checkout(n,3,'double');if(q){A.equal(q.reduce((a,z)=>a+z.v,0),n);A.equal(q.at(-1).m,2)}else A([169,168,166,165,163,162,159].includes(n))}
 console.log([170,167,161,141,121,100,81,61,60,41,40,32,3].map(n=>n+': '+f(n)).join('\n'),'\nOK');
+
+// finish proposés : total exact, fin valable, au moins un quand c'est possible
+for(let n=2;n<=170;n++)for(const d of[1,2,3])for(const o of['double','single','master']){const c=E.checkouts(n,d,o);A.equal(!!E.checkout(n,d,o),c.length>0);for(const q of c){A.equal(q.reduce((a,z)=>a+z.v,0),n);A(q.length<=d);if(o==='double')A.equal(q[q.length-1].m,2)}}
+console.log('finish OK');

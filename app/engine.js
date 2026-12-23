@@ -173,6 +173,35 @@ const Engine = (() => {
     if (score <= darts * 60) for (let k = 1; k <= darts && !res; k++) res = best(score, k);
     return memo[key] = res && [...res.p.slice(0, -1).sort((a, b) => b.v - a.v), res.p[res.p.length - 1]];
   }
+  // Plusieurs finitions pour un même score : la plus courte et la plus usuelle d'abord, puis des variantes.
+  const lists = {};
+  function checkouts(score, darts, out, max = 3) {
+    const key = score + '/' + darts + '/' + out;
+    if (!lists[key]) {
+      const first = checkout(score, darts, out), res = [], seen = new Set(), id = p => p.map(s => s.n + 'x' + s.m).join();
+      if (first) {
+        const fin = s => out === 'single' || s.m === 2 || (out === 'master' && s.m === 3), all = [];
+        for (let k = first.length; k <= Math.min(darts, first.length + 1); k++) {
+          const go = (r, left, p, q) => {
+            if (left === 1) { for (const s of SHOTS) if (s.v === r && fin(s)) all.push({k, q:q + cost(s, true), p:[...p, s]}); return; }
+            for (const s of SHOTS) if (r - s.v > 0 && r - s.v <= (left - 1) * 60 && (!p.length || s.v < p[p.length-1].v || s.v === p[p.length-1].v && s.m <= p[p.length-1].m)) go(r - s.v, left - 1, [...p, s], q + cost(s, false));
+          };
+          go(score, k, [], 0);
+        }
+        all.sort((a, b) => a.k - b.k || a.q - b.q);
+        res.push(first); seen.add(id(first));
+        const used = new Set([id(first.slice(-1))]);
+        for (const pass of [1, 2]) for (const a of all) {      // d'abord des doubles de fin différents
+          const last = id(a.p.slice(-1)); if (res.length >= 4 || seen.has(id(a.p)) || (pass === 1 && used.has(last))) continue;
+          if (a.p.some((s, i) => i < a.p.length - 1 && s.m === 2 && s.n !== 25)) continue;
+          res.push(a.p); seen.add(id(a.p)); used.add(last);
+        }
+      }
+      lists[key] = res;
+    }
+    return lists[key].slice(0, max);
+  }
+
   // Corrige une fléchette passée. lost = nombre de fléchettes suivantes qui ne correspondent plus
   // (manche gagnée plus tôt, joueur éliminé…) ; elles sont alors retirées de ev.
   function amend(cfg, events, pos, d, fill) {
@@ -186,6 +215,6 @@ const Engine = (() => {
     return {ev:ev.slice(0, cut), lost:ev.slice(cut).filter(e => e.t === 'd').length};
   }
   const endOf = (ev, S) => { const d = S.turn.darts[S.turn.darts.length - 1]; return d.i < 0 ? ev.length : d.i + 1; };
-  return {ORDER, CRICKET, amend, replay, checkout, clockTargets};
+  return {ORDER, CRICKET, amend, replay, checkout, checkouts, clockTargets};
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

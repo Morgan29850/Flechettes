@@ -119,10 +119,11 @@ function update() {
   $('leg').textContent = (c.legs > 1 || c.sets > 1) ? S.sides.map(q => (c.sets > 1 ? q.sets + '.' : '') + q.legs).join(' – ') : ['shanghai', 'countup'].includes(c.mode) ? `${S.round}/${c.rounds}` : 'Tour ' + S.round;
   $('act').className = done ? 'win' : T.bust ? 'bust' : '';
   $('who').textContent = S.player + (team ? ' · ' + s.name.replace('Équipe ', '') : '');
-  let big = s.score, sub = '', txt = false;
+  let big = s.score, sub = '', txt = false, fins = [];
   if (c.mode === 'x01') {
     const co = !T.over && s.open && Engine.checkout(s.score, 3 - T.darts.length, c.out);
-    sub = T.bust ? 'Dépassé, le tour ne compte pas' : co ? co.map(q => lab(q)).join('  ') : !s.open ? 'Il faut un double pour entrer' : '';
+    if (co) fins = Engine.checkouts(s.score, 3 - T.darts.length, c.out);
+    sub = T.bust ? 'Dépassé, le tour ne compte pas' : co ? (cam.on ? co.map(q => lab(q)).join('  ') : '') : !s.open ? 'Il faut un double pour entrer' : !T.over && s.score <= 170 ? 'Pas de finish ce tour' : '';
   }
   if (c.mode === 'cricket') sub = c.variant === 'noscore' ? '' : c.variant === 'cut' ? 'Le plus bas gagne' : 'points';
   if (c.mode === 'cricket' && c.variant === 'noscore') { big = Engine.CRICKET.filter(n => s.marks[n] > 2).length; sub = 'numéros fermés sur 7'; }
@@ -132,6 +133,11 @@ function update() {
   if (done) { big = 'Gagné'; txt = true; sub = S.legWin.map(i => S.sides[i].name).map(esc).join(' et '); }
   $('big').textContent = big; $('big').classList.toggle('txt', txt); $('sub').innerHTML = sub;
   $('draw').innerHTML = boardSVG(T.darts.map(dotFor).join(''));
+  // Finish proposés : le plus simple en grand, les variantes dessous.
+  $('fin').hidden = !fins.length; const way = f => f.map(lab).join(' · ');
+  $('fin').innerHTML = fins.length ? `<small>Finish possible</small><b>${way(fins[0])}</b>${fins.slice(1).map(f => `<span>ou ${way(f)}</span>`).join('')}` : '';
+  $('game').classList.toggle('fini', fins.length > 0); $('bd').hidden = !cam.on && fins.length > 0;
+  $('game').classList.toggle('tab', c.mode === 'cricket');
   const pct = byHits(c), live = avg(s, S.pi) || (pct ? '0 %' : '0,0');
   $('slots').innerHTML = [0, 1, 2].map(i => { const d = T.darts[i]; return `<button data-s="${i}" class="${d?.alt?.length ? 'doubt' : ''} ${i === T.darts.length && !T.over ? 'now' : ''}" aria-label="Fléchette ${i + 1}${d ? ' : ' + lab(d) : ''}" ${d || i === T.darts.length && !T.over ? '' : 'disabled'}>${d ? lab(d) + (d.alt?.length ? '<small>à vérifier</small>' : '') : '–'}</button>`; }).join('') + `<div>${live}<small>${pct ? 'touchées' : 'moyenne'}</small>${pct ? '' : `<small>ce tour : ${T.pts}</small>`}</div>`;
   if (c.mode === 'cricket') {
@@ -140,18 +146,34 @@ function update() {
     $('others').style.cssText = 'max-height:none;flex-shrink:0';
   } else {
     $('others').style.cssText = '';
-    $('others').innerHTML = S.sides.length < 2 ? '' : S.sides.map((q, i) => {
+    $('others').innerHTML = S.sides.length < 2 ? '' : !cam.on ? `<div class="chips">${S.sides.map((q, i) => {
+      const v = c.mode === 'killer' ? q.num : c.mode === 'clock' ? tName(Engine.clockTargets(c)[q.pos] || '✓') : q.score, a = avg(q);
+      return `<div class="chip ${i === S.cur ? 'me' : ''} ${c.mode === 'killer' && !q.lives ? 'out' : ''}"><span>${esc(q.name)}</span><b>${v}</b><small class="${c.mode === 'killer' ? 'vies' : ''}">${c.mode === 'killer' ? `<span class="lf">${life(q, c)}</span>` : a ? (byHits(c) ? '' : 'moy. ') + a : '&nbsp;'}</small></div>`;
+    }).join('')}</div>` : S.sides.map((q, i) => {
       const v = c.mode === 'killer' ? `<span class="lf">${life(q, c)}</span><b>${q.num}</b>` : c.mode === 'clock' ? `<b>${tName(Engine.clockTargets(c)[q.pos] || '✓')}</b>` : `<b>${q.score}</b>`;
       const a = avg(q); return `<div class="row ${i === S.cur ? 'me' : ''} ${c.mode === 'killer' && !q.lives ? 'out' : ''}"><span class="n">${esc(q.name)}</span><small>${q.killer ? 'killer · ' : ''}${a && !byHits(c) ? 'moy. ' : ''}${a}</small>${v}</div>`;
     }).join('');
   }
-  $('next').hidden = !(T.over || done); $('btns').classList.toggle('over', T.over || done);
+  $('next').hidden = cam.on && !(T.over || done); $('next').disabled = S.over; $('next').classList.toggle('soft', !(T.over || done)); drawKeys(); $('btns').classList.toggle('over', T.over || done);
   $('next').textContent = done ? 'Manche suivante' : S.sides.length > 1 ? 'Joueur suivant' : 'Tour suivant';
   $('undo').disabled = !game.ev.length; if (!$('past').hidden) drawPast(); $('miss').disabled = $('kb').disabled = T.over || done;
   $('end').hidden = !S.over;
   if (S.over) drawEnd(); else if (game.done) { game.done = false; saveGame(); store.set('hist', store.get('hist', []).filter(h => h.id !== game.id)); }
   camText(); layout();
 }
+// ---------- Clavier permanent (sans caméra) ----------
+let kmul = 1;
+function drawKeys() {
+  if (cam.on) return;
+  const c = S.cfg, s = S.sides[S.cur], off = S.turn.over || S.legWin !== null ? 'disabled' : '', crk = c.mode === 'cricket';
+  seg($('kmult'), [[1, 'Simple'], [2, 'Double'], [3, 'Triple']], kmul, v => { kmul = v; drawKeys(); });
+  // Numéros utiles mis en avant : la cible du moment selon le jeu.
+  const tgt = c.mode === 'clock' ? [Engine.clockTargets(c)[s.pos]] : c.mode === 'shanghai' ? [S.round] : c.mode === 'killer' ? (s.killer ? S.sides.filter(q => q !== s && q.lives).map(q => q.num) : [s.num]) : [];
+  const key = (n, t, k = '') => `<button data-n="${n}" class="${k} ${tgt.includes(n) ? 'tgt' : ''}" ${off || (n === 25 && kmul === 3 ? 'disabled' : '')}>${t}</button>`;
+  $('knums').className = crk ? 'crk' : '';
+  $('knums').innerHTML = (crk ? [20, 19, 18, 17, 16, 15] : [...Array(20).keys()].map(i => i + 1)).map(n => key(n, n)).join('') + key(25, kmul === 2 ? 'Bull' : '25') + key(0, 'Raté', 'zero');
+}
+$('knums').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const n = +b.dataset.n, m = n ? kmul : 0; kmul = 1; if (!addDart({n, m})) drawKeys(); };
 const life = (s, c) => Array.from({length:c.lives}, (_, i) => `<i class="${i < s.lives ? '' : 'x'}"></i>`).join('');
 // Moyenne en direct depuis le début de la partie, tour en cours compris.
 // Jeux à points : points pour 3 fléchettes. Cricket, Killer, Horloge : part des fléchettes qui touchent.
@@ -308,13 +330,13 @@ async function startCam() {
   }
   if (!v.videoWidth || v.readyState < 2) { step = 'image ' + v.readyState + ' ' + v.videoWidth + ' ' + (got.getVideoTracks()[0] || {}).readyState + ((got.getVideoTracks()[0] || {}).muted ? ' coupée' : ''); stopCam(); throw fail('NoImage'); }
   step = 'ok'; tries = 0;
-  got.getVideoTracks()[0].onended = () => { if (cam.stream === got) { stopCam(); camText(); } };
+  got.getVideoTracks()[0].onended = () => { if (cam.stream === got) { stopCam(); if (S) update(); } };
 }
 // ---------- Vue en direct de la cible ----------
 let zoom = store.get('zoom', false), liveAt = 0, liveRun = false;
 function layout() {
   const g = $('game'), on = cam.on, tall = innerHeight > innerWidth;
-  g.classList.toggle('live', on); g.classList.toggle('zoom', on && zoom);
+  g.classList.toggle('live', on); g.classList.toggle('man', !on); g.classList.toggle('zoom', on && zoom);
   $('live').hidden = $('zoom').hidden = !on; $('draw').hidden = on; $('zoom').textContent = zoom ? 'Réduire' : 'Agrandir';
   // En vertical : cible au-dessus des points s'il y a la place, sinon côte à côte.
   g.classList.toggle('stack', on && tall && $('act').clientHeight + ($('next').hidden ? 0 : 66) >= 320);
@@ -353,7 +375,7 @@ function liveView(now) {
   });
 }
 function stopCam() { clearTimeout(cam.timer); cam.on = false; cam.st = ''; cam.stream?.getTracks().forEach(t => t.stop()); cam.stream = null; layout(); }
-$('cambtn').onclick = () => openCalib();
+$('cambtn').onclick = $('barcam').onclick = () => openCalib();
 function camHelp(e) {
   const n = e?.name || 'Erreur', app = standalone();
   const [t, l] = n === 'NotAllowedError' || n === 'SecurityError' ? ['La caméra est refusée', [
@@ -379,7 +401,7 @@ async function openCalib() {
   $('opening').hidden = false; $('opplay').hidden = true; $('oph').textContent = 'Si l’iPhone le demande, touchez « Autoriser ».'; $('video').classList.add('big');
   let err = null; try { await startCam(); } catch (e) { err = e; }
   $('opening').hidden = true; $('video').classList.remove('big');
-  if (err) { cam.stream = null; camText(); if (err.name !== 'Cancel') camHelp(err); return; }
+  if (err) { cam.stream = null; update(); if (err.name !== 'Cancel') camHelp(err); return; }
   show('calib'); wake(true);
   const v = $('video'), sv = store.get('cal', null);
   cam.fit = 0;
