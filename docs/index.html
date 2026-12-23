@@ -264,7 +264,7 @@ p {
 <h2>Joueurs</h2><div id="teams" class="opt"></div><div id="players"></div><button id="addp">Ajouter un joueur</button>
 <h2>Annonces vocales</h2><div class="seg" id="voice"></div>
 <div id="histbox" hidden><h2>Dernières parties</h2><ul id="hist"></ul></div>
-<p id="ver">Version 9</p>
+<p id="ver">Version 10</p>
 </div><div id="startbar"><p id="msg" role="alert"></p><noscript>JavaScript est désactivé dans Safari.</noscript><button id="resume" hidden>Reprendre la partie en cours</button><button id="startcam" class="go">Jouer avec la caméra</button><button id="start">Jouer sans caméra</button></div></main>
 
 <style>
@@ -1031,6 +1031,13 @@ thead b {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
+#cp .r button {
+  padding-inline: 4px;
+  line-height: 1.1;
+}
+#cp #cancel {
+  grid-column: 1/-1;
+}
 #hint {
   font-size: 19px;
   line-height: 1.2;
@@ -1063,7 +1070,7 @@ thead b {
 <video id="video" playsinline webkit-playsinline muted autoplay aria-hidden="true"></video>
 <main id="calib" class="screen" hidden><div id="view"><canvas id="ov"></canvas></div>
 <div id="cp"><p id="hint" aria-live="polite"></p><div class="seg" id="kind"></div><div id="rings" hidden></div>
-<div class="r"><button id="auto">Caler automatiquement</button><button id="cancel">Retour</button></div><button id="valid" class="go">Cible vide : c’est parti</button></div></main>
+<div class="r"><button id="auto">Caler automatiquement</button><button id="turn">Tourner les numéros</button><button id="cancel">Retour</button></div><button id="valid" class="go">Cible vide : c’est parti</button></div></main>
 <script>addEventListener('load',function(){if(!window.appReady)document.getElementById('msg').textContent="L'application n'a pas démarré : "+(window.appErr||'erreur inconnue')});addEventListener('error',function(e){window.appErr=e.message})</script><script>
 const Engine = (() => {
   const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
@@ -1384,7 +1391,7 @@ const Vision = (() => {
     const n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
     const C = [-dot(a, t), -dot(b, t), -dot(n, t)];
-    return { C, angle: Math.atan2(Math.hypot(C[0], C[1]), Math.abs(C[2])) * 180 / Math.PI, dist: Math.hypot(...C) };
+    return { C, roll: Math.atan2(-b[0], b[1]) * 180 / Math.PI, angle: Math.atan2(Math.hypot(C[0], C[1]), Math.abs(C[2])) * 180 / Math.PI, dist: Math.hypot(...C) };
   }
   function tailVec(cam, x, y) {
     const h = 130, D = Math.abs(cam.C[2]), s = D / Math.max(D - h, 60), qx = x, qy = y - 0.15 * h;
@@ -1814,6 +1821,20 @@ const Vision = (() => {
     }
     return { pts: P, score: best };
   }
+  function upright(f, w, h) {
+    let out = f, roll = 999;
+    const H = homography(ANCH, f.pts);
+    if (!H) return f;
+    for (let k = -5; k < 5; k++) {
+      const c = Math.cos(k * Math.PI / 5), s = Math.sin(k * Math.PI / 5), pts = ANCH.map(([x, y]) => apply(H, x * c - y * s, x * s + y * c));
+      const v = cameraPos(homography(ANCH, pts), w, h), up = Math.atan2(v.C[1], Math.hypot(v.C[0], v.C[2])) * 180 / Math.PI, q = Math.hypot(v.roll, up);
+      if (q < roll) {
+        roll = q;
+        out = { pts, score: f.score };
+      }
+    }
+    return out;
+  }
   function autoFind(img, w, h, p) {
     const xs = [], ys = [], st = Math.max(1, Math.round(Math.max(w, h) / 480));
     for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) {
@@ -1826,25 +1847,57 @@ const Vision = (() => {
     if (xs.length < 150) return null;
     let sel = xs.map((_, i) => i), box;
     for (let r = 0; r < 3; r++) {
-      const q = (a, f) => {
-        const s = sel.map((i) => a[i]).sort((m, n) => m - n);
+      const q = (a2, f) => {
+        const s = sel.map((i) => a2[i]).sort((m2, n) => m2 - n);
         return s[f * (s.length - 1) | 0];
       };
       box = [q(xs, 0.015), q(xs, 0.985), q(ys, 0.015), q(ys, 0.985)];
-      const mx = q(xs, 0.5), my = q(ys, 0.5), dx = (q(xs, 0.8) - q(xs, 0.2)) * 0.95, dy = (q(ys, 0.8) - q(ys, 0.2)) * 0.95;
-      sel = sel.filter((i) => Math.abs(xs[i] - mx) < dx && Math.abs(ys[i] - my) < dy);
+      const mx2 = q(xs, 0.5), my2 = q(ys, 0.5), dx = (q(xs, 0.8) - q(xs, 0.2)) * 0.95, dy = (q(ys, 0.8) - q(ys, 0.2)) * 0.95;
+      sel = sel.filter((i) => Math.abs(xs[i] - mx2) < dx && Math.abs(ys[i] - my2) < dy);
       if (sel.length < 100) return null;
     }
     const cx = (box[0] + box[1]) / 2, cy = (box[2] + box[3]) / 2, rx = (box[1] - box[0]) / 2, ry = (box[3] - box[2]) / 2;
     let best = null;
     for (const k of [1, 1.05, 0.95, 1.12]) for (const rot of [0, 6, -6]) {
-      const t = rot * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
-      const P = ANCH.map(([x, y]) => [cx + (x * c - y * s) / 170 * rx * k, cy + (x * s + y * c) / 170 * ry * k]);
+      const t = rot * Math.PI / 180, c2 = Math.cos(t), s = Math.sin(t);
+      const P = ANCH.map(([x, y]) => [cx + (x * c2 - y * s) / 170 * rx * k, cy + (x * s + y * c2) / 170 * ry * k]);
       const r = refine(img, w, h, P, p);
       if (!best || r.score > best.score) best = r;
-      if (best.score > 0.45) return best;
+      if (best.score > 0.45) return upright(best, w, h);
     }
-    return best;
+    let mx = 0, my = 0;
+    for (const i of sel) {
+      mx += xs[i];
+      my += ys[i];
+    }
+    mx /= sel.length;
+    my /= sel.length;
+    let a = 0, b = 0, c = 0;
+    for (const i of sel) {
+      const x = xs[i] - mx, y = ys[i] - my;
+      a += x * x;
+      b += x * y;
+      c += y * y;
+    }
+    a /= sel.length;
+    b /= sel.length;
+    c /= sel.length;
+    const dt = Math.sqrt(Math.max(1, a * c - b * b)), tr = Math.sqrt(a + c + 2 * dt), m = [(a + dt) / tr, b / tr, (c + dt) / tr], tries = [];
+    for (const k of [1, 1.08, 0.93]) for (let t = -18; t < 18; t += 4.5) for (const [ox, oy] of [[mx, my], [cx, cy]]) {
+      const co = Math.cos(t * Math.PI / 180) * k / 102.6, si = Math.sin(t * Math.PI / 180) * k / 102.6;
+      const P = ANCH.map(([x, y]) => {
+        const u = x * co - y * si, v = x * si + y * co;
+        return [ox + m[0] * u + m[1] * v, oy + m[1] * u + m[2] * v];
+      });
+      tries.push([fitScore(img, w, h, P, p), P]);
+    }
+    tries.sort((q, z) => z[0] - q[0]);
+    for (const [, P] of tries.slice(0, 12)) {
+      const r = refine(img, w, h, P, p);
+      if (r.score > best.score) best = r;
+      if (best.score > 0.6) break;
+    }
+    return upright(best, w, h);
   }
   return { N, HALF, PX, PROFILES, ANCH, homography, apply, cameraPos, scoreAt, alternatives, buildMap, warp, diff, findDart, findAll, Tracker, refine, autoFind, fitScore };
 })();
@@ -2281,7 +2334,7 @@ if (typeof module !== "undefined") module.exports = Vision;
     return H && { H, ...Vision.cameraPos(H, v.videoWidth, v.videoHeight), res: Math.min(Math.hypot(cam.pts[0][0] - cam.pts[2][0], cam.pts[0][1] - cam.pts[2][1]), Math.hypot(cam.pts[1][0] - cam.pts[3][0], cam.pts[1][1] - cam.pts[3][1])) / 340 };
   }, hint2 = function() {
     const p = pose2();
-    let t = cam.fit > 0 ? "Cible trouvée. Vérifiez que les lignes suivent les anneaux." : cam.fit < 0 ? "Cible non reconnue. Glissez les 4 points sur le bord extérieur des doubles, au fil indiqué, puis recalez." : "Glissez les 4 points sur le bord extérieur des doubles, au fil indiqué.";
+    let t = cam.fit > 0 ? "Cible trouvée. Vérifiez que les lignes suivent les anneaux et que les numéros sont les mêmes que sur votre cible." : cam.fit < 0 ? "Cible non reconnue. Glissez les 4 points sur le bord extérieur des doubles, entre les deux numéros jaunes, puis recalez." : "Glissez les 4 points sur le bord extérieur des doubles, entre les deux numéros jaunes.";
     let w = "";
     if (p && p.res < 1.2) w = "Rapprochez le téléphone : la cible est trop petite.";
     else if (p && p.angle < 15) w = "Décalez le trépied sur le côté : de face, les pointes sont mal vues.";
@@ -2323,22 +2376,25 @@ if (typeof module !== "undefined") module.exports = Vision;
           l(p.do * Math.sin(a), -p.do * Math.cos(a));
         });
       }
-      g.font = `700 ${20 * dp}px "Barlow Condensed",sans-serif`;
+      const mm = Math.hypot(cam.pts[0][0] - cam.pts[2][0], cam.pts[0][1] - cam.pts[2][1]) / 340 * k, fs = Math.max(11 * dp, Math.min(26 * dp, 27 * mm));
+      g.font = `700 ${fs}px "Barlow Condensed",sans-serif`;
       g.textAlign = "center";
       g.textBaseline = "middle";
-      ["5 | 20", "13 | 6", "17 | 3", "8 | 11"].forEach((t, i) => {
-        const [x, y] = [ox + cam.pts[i][0] * k, oy + cam.pts[i][1] * k], q = Vision.apply(H, Vision.ANCH[i][0] * 1.26, Vision.ANCH[i][1] * 1.26);
+      g.lineWidth = fs / 4;
+      g.strokeStyle = "#000";
+      g.lineJoin = "round";
+      Engine.ORDER.forEach((n, i) => {
+        const a = i * Math.PI / 10, q = Vision.apply(H, 135 * Math.sin(a), -135 * Math.cos(a)), x = ox + q[0] * k, y = oy + q[1] * k;
+        g.strokeText(n, x, y);
+        g.fillStyle = i % 5 === 0 || i % 5 === 4 ? "#ffe14d" : "#fff";
+        g.fillText(n, x, y);
+      });
+      cam.pts.forEach((p2) => {
         g.strokeStyle = "#fff";
         g.lineWidth = 3 * dp;
         g.beginPath();
-        g.arc(x, y, 13 * dp, 0, 7);
+        g.arc(ox + p2[0] * k, oy + p2[1] * k, 13 * dp, 0, 7);
         g.stroke();
-        g.lineWidth = 5 * dp;
-        g.strokeStyle = "#000";
-        const tx = Math.max(28 * dp, Math.min(W - 28 * dp, ox + q[0] * k)), ty = Math.max(14 * dp, Math.min(Hh - 14 * dp, oy + q[1] * k));
-        g.strokeText(t, tx, ty);
-        g.fillStyle = "#ffe14d";
-        g.fillText(t, tx, ty);
       });
     };
     paint(1.3 * dp);
@@ -2747,6 +2803,13 @@ if (typeof module !== "undefined") module.exports = Vision;
   };
   const full = document.createElement("canvas"), fctx = full.getContext("2d", { willReadFrequently: true });
   $("auto").onclick = autoFit2;
+  $("turn").onclick = () => {
+    const H = Vision.homography(Vision.ANCH, cam.pts);
+    if (!H) return;
+    const c = Math.cos(Math.PI / 5), s = Math.sin(Math.PI / 5);
+    cam.pts = Vision.ANCH.map(([x, y]) => Vision.apply(H, x * c - y * s, x * s + y * c));
+    hint2();
+  };
   let drag = -1, fitV = null;
   const toImg = (e) => {
     const r = $("ov").getBoundingClientRect(), { k, ox, oy, dp } = fitV;

@@ -35,7 +35,7 @@ const Vision = (() => {
     const n = [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
     const dot = (p, q) => p[0]*q[0] + p[1]*q[1] + p[2]*q[2];
     const C = [-dot(a, t), -dot(b, t), -dot(n, t)];
-    return {C, angle: Math.atan2(Math.hypot(C[0], C[1]), Math.abs(C[2])) * 180 / Math.PI, dist: Math.hypot(...C)};
+    return {C, roll: Math.atan2(-b[0], b[1]) * 180 / Math.PI, angle: Math.atan2(Math.hypot(C[0], C[1]), Math.abs(C[2])) * 180 / Math.PI, dist: Math.hypot(...C)};
   }
   // Où apparaît, sur la cible redressée, l'arrière d'une fléchette plantée en (x,y) ?
   function tailVec(cam, x, y) {
@@ -326,6 +326,16 @@ const Vision = (() => {
     }
     return {pts: P, score: best};
   }
+  // Les couleurs se répètent tous les deux numéros (36°) : on garde la position la plus plausible,
+  // celle où le téléphone est le moins penché et le plus proche de la hauteur de la cible.
+  function upright(f, w, h) {
+    let out = f, roll = 999; const H = homography(ANCH, f.pts); if (!H) return f;
+    for (let k = -5; k < 5; k++) {
+      const c = Math.cos(k * Math.PI / 5), s = Math.sin(k * Math.PI / 5), pts = ANCH.map(([x, y]) => apply(H, x*c - y*s, x*s + y*c));
+      const v = cameraPos(homography(ANCH, pts), w, h), up = Math.atan2(v.C[1], Math.hypot(v.C[0], v.C[2])) * 180 / Math.PI, q = Math.hypot(v.roll, up); if (q < roll) { roll = q; out = {pts, score: f.score}; }
+    }
+    return out;
+  }
   function autoFind(img, w, h, p) {
     const xs = [], ys = [], st = Math.max(1, Math.round(Math.max(w, h) / 480));
     for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) {
@@ -346,9 +356,20 @@ const Vision = (() => {
       const t = rot * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
       const P = ANCH.map(([x, y]) => [cx + (x*c - y*s) / 170 * rx * k, cy + (x*s + y*c) / 170 * ry * k]);
       const r = refine(img, w, h, P, p); if (!best || r.score > best.score) best = r;
-      if (best.score > .45) return best;
+      if (best.score > .45) return upright(best, w, h);
     }
-    return best;
+    // Téléphone penché : on part de la forme du nuage de points rouges et verts, puis on essaie les rotations.
+    let mx = 0, my = 0; for (const i of sel) { mx += xs[i]; my += ys[i]; } mx /= sel.length; my /= sel.length;
+    let a = 0, b = 0, c = 0; for (const i of sel) { const x = xs[i] - mx, y = ys[i] - my; a += x*x; b += x*y; c += y*y; } a /= sel.length; b /= sel.length; c /= sel.length;
+    const dt = Math.sqrt(Math.max(1, a*c - b*b)), tr = Math.sqrt(a + c + 2*dt), m = [(a + dt) / tr, b / tr, (c + dt) / tr], tries = [];
+    for (const k of [1, 1.08, .93]) for (let t = -18; t < 18; t += 4.5) for (const [ox, oy] of [[mx, my], [cx, cy]]) {
+      const co = Math.cos(t * Math.PI / 180) * k / 102.6, si = Math.sin(t * Math.PI / 180) * k / 102.6;
+      const P = ANCH.map(([x, y]) => { const u = x*co - y*si, v = x*si + y*co; return [ox + m[0]*u + m[1]*v, oy + m[1]*u + m[2]*v]; });
+      tries.push([fitScore(img, w, h, P, p), P]);
+    }
+    tries.sort((q, z) => z[0] - q[0]);
+    for (const [, P] of tries.slice(0, 12)) { const r = refine(img, w, h, P, p); if (r.score > best.score) best = r; if (best.score > .6) break; }
+    return upright(best, w, h);
   }
   return {N, HALF, PX, PROFILES, ANCH, homography, apply, cameraPos, scoreAt, alternatives, buildMap, warp, diff, findDart, findAll, Tracker, refine, autoFind, fitScore};
 })();

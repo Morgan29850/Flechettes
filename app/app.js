@@ -407,9 +407,14 @@ function autoFit() {
   }, 30);
 }
 $('auto').onclick = autoFit;
+// Les couleurs se répètent tous les deux numéros : si le téléphone est très penché, le calage peut se décaler d'autant.
+$('turn').onclick = () => {
+  const H = Vision.homography(Vision.ANCH, cam.pts); if (!H) return;
+  const c = Math.cos(Math.PI / 5), s = Math.sin(Math.PI / 5); cam.pts = Vision.ANCH.map(([x, y]) => Vision.apply(H, x*c - y*s, x*s + y*c)); hint();
+};
 function pose() { const v = $('video'), H = Vision.homography(Vision.ANCH, cam.pts); return H && {H, ...Vision.cameraPos(H, v.videoWidth, v.videoHeight), res:Math.min(Math.hypot(cam.pts[0][0]-cam.pts[2][0], cam.pts[0][1]-cam.pts[2][1]), Math.hypot(cam.pts[1][0]-cam.pts[3][0], cam.pts[1][1]-cam.pts[3][1])) / 340}; }
 function hint() {
-  const p = pose(); let t = cam.fit > 0 ? 'Cible trouvée. Vérifiez que les lignes suivent les anneaux.' : cam.fit < 0 ? 'Cible non reconnue. Glissez les 4 points sur le bord extérieur des doubles, au fil indiqué, puis recalez.' : 'Glissez les 4 points sur le bord extérieur des doubles, au fil indiqué.';
+  const p = pose(); let t = cam.fit > 0 ? 'Cible trouvée. Vérifiez que les lignes suivent les anneaux et que les numéros sont les mêmes que sur votre cible.' : cam.fit < 0 ? 'Cible non reconnue. Glissez les 4 points sur le bord extérieur des doubles, entre les deux numéros jaunes, puis recalez.' : 'Glissez les 4 points sur le bord extérieur des doubles, entre les deux numéros jaunes.';
   let w = '';
   if (p && p.res < 1.2) w = 'Rapprochez le téléphone : la cible est trop petite.';
   else if (p && p.angle < 15) w = 'Décalez le trépied sur le côté : de face, les pointes sont mal vues.';
@@ -431,12 +436,15 @@ function loopView() {
     const poly = f => { g.beginPath(); f((x, y, m) => { const q = Vision.apply(H, x, y); g[m ? 'moveTo' : 'lineTo'](ox + q[0]*k, oy + q[1]*k); }); g.stroke(); };
     for (const R of [p.do, p.di, p.to, p.ti, p.ring, p.bull]) poly(l => { for (let a = 0; a <= 72; a++) l(R * Math.sin(a * Math.PI / 36), R * Math.cos(a * Math.PI / 36), !a); });
     for (let i = 0; i < 20; i++) { const a = (i * 18 + 9) * Math.PI / 180; poly(l => { l(p.ring * Math.sin(a), -p.ring * Math.cos(a), 1); l(p.do * Math.sin(a), -p.do * Math.cos(a)); }); }
-    g.font = `700 ${20*dp}px "Barlow Condensed",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    ['5 | 20', '13 | 6', '17 | 3', '8 | 11'].forEach((t, i) => {
-      const [x, y] = [ox + cam.pts[i][0]*k, oy + cam.pts[i][1]*k], q = Vision.apply(H, Vision.ANCH[i][0] * 1.26, Vision.ANCH[i][1] * 1.26);
-      g.strokeStyle = '#fff'; g.lineWidth = 3*dp; g.beginPath(); g.arc(x, y, 13*dp, 0, 7); g.stroke();
-      g.lineWidth = 5*dp; g.strokeStyle = '#000'; const tx = Math.max(28*dp, Math.min(W - 28*dp, ox + q[0]*k)), ty = Math.max(14*dp, Math.min(Hh - 14*dp, oy + q[1]*k)); g.strokeText(t, tx, ty); g.fillStyle = '#ffe14d'; g.fillText(t, tx, ty);
+    // Les 20 numéros, chacun dans son secteur : ils doivent correspondre à ceux de la vraie cible.
+    // En jaune, les deux numéros qui entourent chaque point à régler (aux fils à 9° avant 20, 6, 3 et 11).
+    const mm = Math.hypot(cam.pts[0][0]-cam.pts[2][0], cam.pts[0][1]-cam.pts[2][1]) / 340 * k, fs = Math.max(11*dp, Math.min(26*dp, 27 * mm));
+    g.font = `700 ${fs}px "Barlow Condensed",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = fs / 4; g.strokeStyle = '#000'; g.lineJoin = 'round';
+    Engine.ORDER.forEach((n, i) => {
+      const a = i * Math.PI / 10, q = Vision.apply(H, 135 * Math.sin(a), -135 * Math.cos(a)), x = ox + q[0]*k, y = oy + q[1]*k;
+      g.strokeText(n, x, y); g.fillStyle = i % 5 === 0 || i % 5 === 4 ? '#ffe14d' : '#fff'; g.fillText(n, x, y);
     });
+    cam.pts.forEach(p => { g.strokeStyle = '#fff'; g.lineWidth = 3*dp; g.beginPath(); g.arc(ox + p[0]*k, oy + p[1]*k, 13*dp, 0, 7); g.stroke(); });
   };
   paint(1.3 * dp);
   if (drag >= 0) {
