@@ -1,0 +1,3 @@
+# Netlify met en ligne le dossier site/ tel quel, sans etape de construction.
+[build]
+  publish = "site"

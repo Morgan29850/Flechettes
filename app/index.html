@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Compteur de fléchettes</title>
+<meta name="claude:search" content="Compteur de fléchettes pour téléphone. La caméra regarde la cible, repère où se plantent les fléchettes et tient les scores. Jeux : 301, 501, 701, Cricket, Killer, tour de l'horloge, Shanghai, Count-Up, de 1 à 5 joueurs, seul ou en équipes. Grand affichage sombre vert et crème, comme un tableau de score de darts.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b5a3a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fléchettes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
+<style>
+@font-face{font-family:"Barlow Condensed";font-weight:500;src:url(barlow-500.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Barlow Condensed";font-weight:600;src:url(barlow-600.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Barlow Condensed";font-weight:700;src:url(barlow-700.woff2) format("woff2");font-display:swap}
+/* Couleurs de la cible : sisal noir, crème, vert et rouge. Même palette partout, lisible à 2,37 m. */
+:root{color-scheme:dark;--blk:#171614;--blk2:#24221f;--crm:#f2e6c8;--dim:#b9ae95;--grn:#0b5a3a;--grn2:#0f7a4e;--red:#d62f33;--top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--blk);color:var(--crm);font:500 18px/1.35 "Barlow Condensed","Arial Narrow",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button,input,select{font:inherit;color:inherit}
+button{border:0;border-radius:6px;background:var(--blk2);min-height:48px;padding:8px 14px;cursor:pointer;font-weight:600}
+button:active{filter:brightness(1.3)}button:disabled{opacity:.35}
+:focus-visible{outline:3px solid var(--crm);outline-offset:2px}
+.go{background:var(--red);color:#fff;font-size:24px;font-weight:700;min-height:60px}
+h1,h2,p{margin:0}[hidden]{display:none!important}
+.screen{min-height:100vh;min-height:100dvh;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#home{padding-bottom:calc(170px + var(--bot))}
+#hero{margin-inline:-16px;padding:calc(18px + var(--top)) 16px 18px;background:var(--grn);position:relative;overflow:hidden;height:calc(190px + var(--top));display:flex;flex-direction:column;justify-content:flex-end}
+#hero claude-share{position:absolute;right:12px;top:calc(8px + var(--top));z-index:1}
+#hero h1{font-size:40px;line-height:1;font-weight:700;position:relative;max-width:5.2em}
+#hero svg{position:absolute;width:400px;right:-228px;top:calc(var(--top) - 60px)}
+#home h2{font-size:22px;margin:24px 0 8px;font-weight:700}
+.wrap{max-width:720px;margin:auto}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;border-radius:6px;overflow:hidden;background:var(--blk)}
+.seg button{border-radius:0;padding:6px 4px;line-height:1.1}
+[aria-pressed=true]{background:var(--crm);color:var(--blk)}
+#modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#modes button{font-size:20px;min-height:60px;line-height:1.05}
+#rule{color:var(--dim);margin:10px 0 4px}
+.opt{display:grid;grid-template-columns:minmax(90px,.7fr) 2fr;gap:12px;align-items:center;padding:5px 0}
+.pl{display:flex;gap:6px;margin-bottom:6px}.pl input{flex:1;background:var(--blk2);border:0;border-radius:6px;padding:0 14px;height:48px;font-size:20px}
+.pl select{background:var(--blk2);border:0;border-radius:6px;padding:0 8px;width:104px;font-size:18px}.pl button{width:48px;padding:0;font-size:24px}
+#startbar{position:fixed;inset:auto 0 0;padding:10px 16px calc(12px + var(--bot));background:var(--blk);display:grid;gap:6px}#startbar button{width:100%;max-width:720px;margin:auto}
+#hist li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #3a362f}#hist{list-style:none;margin:0;padding:0}#hist span{color:var(--dim)}
+#ver{color:var(--dim);margin-top:24px;font-size:15px}#msg{color:#ffb3a8}
+</style>
+<main id="home" class="screen"><div id="hero"><claude-share></claude-share><h1>Compteur de fléchettes</h1></div><div class="wrap">
+<h2>Jeu</h2><div id="modes"></div><p id="rule"></p><div id="opts"></div>
+<h2>Joueurs</h2><div id="teams" class="opt"></div><div id="players"></div><button id="addp">Ajouter un joueur</button>
+<h2>Annonces vocales</h2><div class="seg" id="voice"></div>
+<div id="histbox" hidden><h2>Dernières parties</h2><ul id="hist"></ul></div>
+<p id="ver">Version 8</p>
+</div><div id="startbar"><p id="msg" role="alert"></p><noscript>JavaScript est désactivé dans Safari.</noscript><button id="resume" hidden>Reprendre la partie en cours</button><button id="startcam" class="go">Jouer avec la caméra</button><button id="start">Jouer sans caméra</button></div></main>
+
+<style>
+#game{display:flex;flex-direction:column;padding:0;height:100vh;height:100dvh;overflow:hidden}
+#bar{display:flex;align-items:center;gap:10px;padding:calc(4px + var(--top)) 12px 4px;color:var(--dim)}#bar b{flex:1;color:var(--crm);font-weight:600}#bar button{min-height:44px}
+#act{background:var(--grn);flex:1 1 0;min-height:108px;container-type:size;display:grid;grid-template:minmax(0,1fr)/minmax(0,1.15fr) minmax(0,1fr);gap:4px;padding:10px 14px;align-items:center;overflow:hidden}
+#act.bust{background:#8d1c22}#act.win{background:var(--crm);color:var(--blk)}
+#who{font-size:28px;font-size:min(32px,17cqh);line-height:1.05;font-weight:700;overflow-wrap:anywhere}
+#big{font-size:24vmin;font-size:min(33cqw,52cqh,240px);line-height:.86;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;margin:6px 0}#big.txt{font-size:12vmin;font-size:min(13cqw,30cqh,80px);line-height:1}
+#sub{font-size:20px;font-size:min(24px,13cqh);line-height:1.1;font-weight:600}
+#bd{height:100%;min-height:0;display:grid;place-items:center}#bd{position:relative;width:100%}#draw{width:100%;height:100%;min-height:0;display:grid;place-items:center}#draw svg{width:100%;height:100%;max-height:min(100%,60vh)}
+/* Caméra active : image en direct de la cible d'un côté, points de l'autre. */
+#live{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:8px;background:#000}#zoom{position:absolute;right:6px;bottom:6px;min-height:44px;padding:4px 12px;background:#171614d9;color:var(--crm);font-size:17px}
+#game.live #act{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);padding:8px;gap:8px}#game.live #big{font-size:22vmin;font-size:min(27cqw,48cqh,220px)}
+#game.live.stack #act{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}#game.live.stack #bd{grid-row:1}#game.live.stack #pts{grid-row:2;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;padding:0 6px}#game.live.stack #big{grid-column:2;grid-row:1/3;margin:0;font-size:22vmin;font-size:min(30cqw,27cqh,200px)}#game.live.stack #who{font-size:28px;align-self:end}#game.live.stack #sub{font-size:21px;align-self:start}#game.live.stack #big.txt{font-size:44px}
+#game.live.zoom #others{display:none}
+#slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,.9fr);gap:3px;background:var(--blk);padding:3px 0}
+#slots button{border-radius:0;font-size:34px;font-weight:700;min-height:66px;padding:2px;line-height:1}#slots small{display:block;font-size:14px;font-weight:600;margin-top:3px}
+#slots .now{box-shadow:inset 0 -5px var(--crm)}#slots .doubt{background:#e9b500;color:var(--blk)}#slots div{display:grid;place-content:center;text-align:center;font-size:30px;font-weight:700;line-height:1}#slots div small{color:var(--dim);margin-top:2px;line-height:1.1}
+#others{overflow-y:auto;flex:0 1 auto;max-height:34vh}
+.row{display:flex;align-items:center;gap:10px;padding:5px 14px;font-size:24px;border-bottom:1px solid #322f2a}.row .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row b{font-size:30px;line-height:1;font-variant-numeric:tabular-nums}.row small{color:var(--dim);font-size:16px}.row.me{background:var(--blk2)}.row.out{opacity:.4;text-decoration:line-through}
+.lf{display:inline-flex;gap:3px}.lf i{width:12px;height:20px;background:var(--red);border-radius:2px}.lf i.x{background:#48433a}
+table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:center;font-size:22px}th,td{padding:2px 1px;line-height:1.1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}th:first-child,td:first-child{width:52px;font-size:24px;color:var(--dim)}td{border-top:1px solid #322f2a;height:min(30px,4.2vh)}td.on,th.on{background:var(--blk2)}td svg{width:22px;height:22px;display:block;margin:auto}tr.shut{opacity:.35}thead th{font-size:18px}thead b{display:block;font-size:26px}
+#cam{display:flex;align-items:center;gap:10px;padding:5px 12px;min-height:54px}#cam span{flex:1;line-height:1.15}#dot{width:14px;height:14px;border-radius:50%;background:#666;flex:none}#dot.ok{background:#35c77f}#dot.mv{background:#e9b500}#dot.no{background:var(--red)}
+#btns button{padding-inline:4px}#btns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);gap:6px;padding:4px 12px calc(8px + var(--bot))}#btns .go{grid-column:1/-1}
+@media(orientation:landscape) and (max-height:560px){#game{display:grid;grid-template:auto 1fr auto auto/1.35fr 1fr;height:100dvh}#bar{grid-column:1/-1;padding-inline:max(12px,env(safe-area-inset-left,0px))}#act{grid-row:2/4;padding-left:max(14px,env(safe-area-inset-left,0px))}#slots{grid-row:4;grid-column:1}#others{grid-column:2;grid-row:2;max-height:none}#cam{grid-column:2;grid-row:3}#btns{grid-column:2;grid-row:4}#act{min-height:0}#others td{height:16px;padding:0;font-size:16px;line-height:1}#others td svg{width:14px;height:14px}#others th{padding:0}#others thead th{font-size:14px}#others thead b{font-size:18px}#others .row{padding-block:1px;font-size:20px}#others .row b{font-size:24px}#btns .go{grid-column:auto;font-size:18px;min-height:48px}#btns.over{grid-template-columns:1fr 1fr 1.4fr}#btns.over #miss{display:none}#btns.over #kb{display:none}#game.live.zoom #act{grid-row:2/5;grid-template-columns:minmax(0,.55fr) minmax(0,1.45fr)}#game.live.zoom{grid-template-columns:1.7fr 1fr}#game.live.zoom #big{font-size:12vw;font-size:min(20cqw,40cqh)}#game.live.zoom #big.txt{font-size:32px}#game.live.zoom #sub{font-size:19px}#game.live.zoom #who{font-size:24px}#game.live.zoom #slots{grid-column:2;grid-row:2;align-self:center}#game.live.zoom #slots button{font-size:24px;min-height:60px}#game.live.zoom #slots div{font-size:22px}}
+#pad{position:fixed;inset:auto 0 0;background:var(--blk2);padding:12px 12px calc(12px + var(--bot));z-index:8;box-shadow:0 -10px 40px #000a;max-width:720px;margin:auto;max-height:100dvh;overflow:auto}
+#pad .hd{display:flex;gap:8px;align-items:center;margin-bottom:8px}#pad .hd b{flex:1;font-size:22px}#nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:6px}#pad button{background:#3a362f}#pad [aria-pressed=true]{background:var(--crm)}#nums button{font-size:26px;min-height:50px;padding:0}#alts{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}#alts button{background:#e9b500;color:var(--blk);font-size:22px}
+@media(max-height:560px){#nums{grid-template-columns:repeat(11,minmax(0,1fr))}#nums button{min-height:44px;font-size:22px}}
+#past{position:fixed;inset:0;z-index:7;background:var(--blk);overflow:auto;padding:calc(10px + var(--top)) 12px calc(16px + var(--bot))}#past>*{max-width:720px;margin-inline:auto}#past .hd{display:flex;align-items:center;gap:10px}#past .hd b{flex:1;font-size:26px}#past p{color:var(--dim);margin-block:4px 10px}
+.trn{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr)) 46px;gap:4px;align-items:center;margin-bottom:5px}.trn span{line-height:1.1;overflow:hidden;text-overflow:ellipsis}.trn small{display:block;color:var(--dim);font-size:15px}.trn button{font-size:24px;padding:0}.trn .doubt{background:#e9b500;color:var(--blk)}.trn b{text-align:right;font-size:22px}
+#warn p{font-size:20px;margin-bottom:10px}#warn div{display:grid;gap:6px}
+#camerr{position:fixed;inset:0;z-index:9;background:var(--blk);overflow:auto;padding:calc(24px + var(--top)) 18px calc(20px + var(--bot))}#camerr .wrap{display:grid;gap:12px}#camerr h2{font-size:32px;line-height:1.05}#camerr ol{margin:0;padding-left:24px;font-size:20px;display:grid;gap:8px}#cec{color:var(--dim);font-size:16px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}#cesaf{display:grid;place-items:center;min-height:60px;border-radius:6px;background:var(--crm);color:var(--blk);font-size:24px;font-weight:700;text-decoration:none}
+#opening{position:fixed;inset:0;z-index:9;background:var(--blk);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding:20px 18px calc(24px + var(--bot));text-align:center}#opt{font-size:30px;font-weight:700}#opening button{width:100%;max-width:420px}#video.big{left:15vw;top:12vh;width:70vw;height:44vh;opacity:1;z-index:10;object-fit:contain}
+#end{position:fixed;inset:0;background:var(--grn);z-index:6;overflow:auto;padding:calc(24px + var(--top)) 18px calc(20px + var(--bot))}#end .wrap{display:grid;gap:14px}#end h2{font-size:52px;line-height:1;overflow-wrap:anywhere}#end .acts{display:grid;gap:8px}#end table{background:var(--blk);border-radius:6px}#end th:first-child,#end td:first-child{width:34%;font-size:20px;color:var(--crm);text-align:left;padding-left:12px}#end thead th{white-space:normal;font-size:15px;color:var(--dim);padding:8px 2px}
+@media(orientation:portrait) and (max-height:720px){#slots button{min-height:54px;font-size:30px}#others td{height:24px;padding:0;font-size:20px;line-height:1}#others td svg{width:18px;height:18px}#others thead b{font-size:22px;line-height:1}#others .row{padding-block:3px}}
+</style>
+<main id="game" class="screen" hidden>
+<div id="bar"><button id="quit">Quitter</button><b id="title"></b><span id="leg"></span></div>
+<section id="act"><div id="pts"><div id="who"></div><div id="big"></div><div id="sub"></div></div><div id="bd"><div id="draw"></div><canvas id="live" hidden role="img" aria-label="Image en direct de la cible"></canvas><button id="zoom" hidden>Agrandir</button></div></section>
+<section id="slots" aria-label="Fléchettes du tour"></section><section id="others"></section>
+<section id="cam"><i id="dot"></i><span id="camtxt" aria-live="polite">Saisie à la main</span><button id="cambtn">Caméra</button></section>
+<section id="btns"><button id="undo">Annuler</button><button id="back">Correction</button><button id="miss">Raté</button><button id="kb">Saisir</button><button id="next" class="go" hidden>Joueur suivant</button></section>
+<section id="past" hidden><div class="hd"><b>Correction</b><button id="pastx">Fermer</button></div><p>Touchez une fléchette pour la corriger. Les scores sont recalculés.</p><div id="turns"></div></section>
+<section id="pad" hidden><div class="hd"><b id="padt"></b><button id="padx">Fermer</button></div><div id="alts"></div><div class="seg" id="mult"></div><div id="nums"></div><div id="warn" role="alert" hidden><p id="warnt"></p><div><button id="warnok" class="go">Corriger quand même</button><button id="warnno">Ne rien changer</button></div></div></section>
+<section id="opening" hidden><p id="opt" aria-live="assertive">Ouverture de la caméra…</p><p id="oph">Si l’iPhone le demande, touchez « Autoriser ».</p><button id="opplay" class="go" hidden>Afficher l’image</button><button id="opstop">Annuler</button></section>
+<section id="camerr" hidden><div class="wrap"><h2 id="cet"></h2><ol id="ces"></ol><p id="cec"></p><a id="cesaf" hidden>Ouvrir dans Safari</a><button id="cer" class="go">Réessayer</button><button id="cex">Continuer sans caméra</button></div></section>
+<section id="end" hidden><div class="wrap"><h2 id="endt"></h2><p id="ends"></p><div id="stats"></div><div class="acts"><button id="again" class="go">Revanche</button><button id="endfix">Correction</button><button id="endundo">Annuler la dernière fléchette</button><button id="endhome">Changer de jeu</button></div></div></section>
+</main>
+
+<style>
+#calib{display:flex;flex-direction:column;height:100dvh;padding:0;background:#000}
+#view{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none}#video{position:fixed;left:0;top:0;width:4px;height:4px;opacity:.01;pointer-events:none;z-index:3}#ov{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#cp{background:var(--blk);padding:10px 14px calc(10px + var(--bot));display:grid;gap:8px;max-height:52dvh;overflow:auto}#cp .r{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#hint{font-size:19px;line-height:1.2}#hint b{color:#e9b500}
+#rings label{display:grid;grid-template-columns:130px 1fr;align-items:center;min-height:40px}#rings input{width:100%;accent-color:var(--red)}
+@media(orientation:landscape) and (max-height:560px){#calib{flex-direction:row}#cp{width:300px;max-height:none;align-content:start}}
+</style>
+<!-- Toujours affichée, minuscule : un iPhone arrête une vidéo placée dans un écran masqué. -->
+<video id="video" playsinline webkit-playsinline muted autoplay aria-hidden="true"></video>
+<main id="calib" class="screen" hidden><div id="view"><canvas id="ov"></canvas></div>
+<div id="cp"><p id="hint" aria-live="polite"></p><div class="seg" id="kind"></div><div id="rings" hidden></div>
+<div class="r"><button id="auto">Caler automatiquement</button><button id="cancel">Retour</button></div><button id="valid" class="go">Cible vide : c’est parti</button></div></main>
+<script src="engine.js"></script><script src="vision.js"></script><script src="app.js"></script></body></html>

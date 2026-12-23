@@ -1,1 +1,16 @@
-# Flechettes
+# Compteur de fléchettes
+
+Application web pour iPhone : la caméra regarde la cible, repère les fléchettes et tient les scores.
+Jeux : 301 / 501 / 701, Cricket, Killer, Tour de l'horloge, Shanghai, Count-Up, de 1 à 5 joueurs.
+
+## Dossiers
+- `app/` : le code à modifier. `engine.js` contient les règles, `vision.js` la détection, `app.js` l'écran et la caméra, `index.html` la mise en page.
+- `site/` : la version mise en ligne par Netlify, fabriquée à partir de `app/`. Ne pas la modifier à la main.
+- `outils/` : la fabrication de `site/` et les tests des règles.
+
+## Mettre à jour
+1. Modifier `app/`, et le numéro de version dans `app/index.html` et `app/sw.js`.
+2. `cd outils && npm install && npm run tester && npm run regrouper`
+3. Envoyer sur la branche `main` : Netlify met le site à jour tout seul.
+
+`site/safari.html` est la même application pour les iPhone dont la caméra ne répond pas depuis l'écran d'accueil.
