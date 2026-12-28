@@ -1,6 +1,6 @@
 // Écrans du tournoi et synchronisation entre téléphones.
 // Base de données en direct (Firebase Realtime Database) : mettre ici son adresse. Vide = échange par message.
-const TOURNOI_BASE = '';
+const TOURNOI_BASE = 'https://tournoi-fl-default-rtdb.europe-west1.firebasedatabase.app';
 function TournoiUI(App) {
   const {$, esc, seg, store, show} = App, X = Tournoi;
   const DB = (store.get('base', '') || TOURNOI_BASE).replace(/\/+$/, '');

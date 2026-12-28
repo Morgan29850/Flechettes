@@ -15,7 +15,7 @@ Firebase Realtime Database gratuite, mettre son adresse dans `TOURNOI_BASE` (hau
 n'autorisent l'accès qu'avec le code du tournoi :
 
 ```json
-{"rules": {"t": {"$code": {".read": "$code.matches(/^[A-Z0-9]{6}$/)", ".write": "$code.matches(/^[A-Z0-9]{6}$/)"}}}}
+{"rules": {"t": {"$code": {".read": "$code.length === 6", ".write": "$code.length === 6"}}}}
 ```
 
 ## Mettre à jour

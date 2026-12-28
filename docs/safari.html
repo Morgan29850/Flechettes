@@ -298,7 +298,7 @@ p {
 <h2>Joueurs</h2><div id="teams" class="opt"></div><div id="players"></div><div class="r2"><button id="addp">Ajouter un joueur</button><button id="addb">Ajouter un robot</button></div>
 <h2>Annonces vocales</h2><div class="seg" id="voice"></div>
 <div id="histbox" hidden><h2>Dernières parties</h2><ul id="hist"></ul></div>
-<p id="ver">Version 14 (Safari)</p>
+<p id="ver">Version 15 (Safari)</p>
 </div><div id="startbar"><p id="msg" role="alert"></p><noscript>JavaScript est désactivé dans Safari.</noscript><button id="resume" hidden>Reprendre la partie en cours</button><button id="startcam" class="go">Jouer avec la caméra</button><button id="start">Jouer sans caméra</button></div></main>
 
 <style>
@@ -3125,7 +3125,7 @@ const Tournoi = /* @__PURE__ */ (() => {
 if (typeof module !== "undefined") module.exports = Tournoi;
 </script>
 <script>
-const TOURNOI_BASE = "";
+const TOURNOI_BASE = "https://tournoi-fl-default-rtdb.europe-west1.firebasedatabase.app";
 function TournoiUI(App) {
   const { $, esc, seg, store, show } = App, X = Tournoi;
   const DB = (store.get("base", "") || TOURNOI_BASE).replace(/\/+$/, "");
