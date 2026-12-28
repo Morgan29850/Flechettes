@@ -49,8 +49,8 @@ function drawHome() {
   M.opts.forEach(([k, , l]) => seg($('o-' + k), l, o[k], v => { o[k] = v; drawHome(); }));
   $('teams').innerHTML = '<span>Format</span><div class="seg" id="tseg"></div>';
   seg($('tseg'), [[false, 'Chacun pour soi'], [true, 'En équipes']], set.teams, v => { set.teams = v; drawHome(); });
-  $('players').innerHTML = set.players.map((p, i) => `<div class="pl"><input id="p${i}" aria-label="Nom du joueur ${i + 1}" maxlength="14" autocomplete="off" value="${esc(p.n)}">${set.teams ? `<select id="t${i}" aria-label="Équipe">${['A', 'B', 'C'].map((t, j) => `<option value="${j}" ${p.t === j ? 'selected' : ''}>Équipe ${t}</option>`).join('')}</select>` : ''}<button data-up="${i}" aria-label="Monter" ${i ? '' : 'disabled'}>↑</button><button data-x="${i}" aria-label="Retirer" ${set.players.length > 1 ? '' : 'disabled'}>×</button></div>`).join('');
-  $('addp').hidden = set.players.length >= 5;
+  $('players').innerHTML = set.players.map((p, i) => `<div class="pl">${p.b ? `<select id="b${i}" class="bot" aria-label="Niveau du robot ${i + 1}">${Robot.LEVELS.map((l, k) => l && `<option value="${k}" ${p.b === k ? 'selected' : ''}>Robot ${l.t} (moy. ${l.avg})</option>`).filter(Boolean).join('')}</select>` : ''}<input ${p.b ? 'hidden' : ''} id="p${i}" aria-label="Nom du joueur ${i + 1}" maxlength="14" autocomplete="off" value="${esc(p.n)}">${set.teams ? `<select id="t${i}" aria-label="Équipe">${['A', 'B', 'C'].map((t, j) => `<option value="${j}" ${p.t === j ? 'selected' : ''}>Équipe ${t}</option>`).join('')}</select>` : ''}<button data-up="${i}" aria-label="Monter" ${i ? '' : 'disabled'}>↑</button><button data-x="${i}" aria-label="Retirer" ${set.players.length > 1 ? '' : 'disabled'}>×</button></div>`).join('');
+  $('addp').disabled = $('addb').disabled = set.players.length >= 5;
   seg($('voice'), [['off', 'Aucune'], ['turn', 'Fin de tour'], ['dart', 'Chaque fléchette']], set.voice, v => { set.voice = v; drawHome(); say('Annonces activées', v !== 'off'); });
   const h = store.get('hist', []);
   $('histbox').hidden = !h.length;
@@ -59,7 +59,7 @@ function drawHome() {
   $('msg').textContent = '';
 }
 $('modes').onclick = e => { const b = e.target.closest('button'); if (b) { set.mode = b.dataset.k; drawHome(); } };
-$('players').oninput = $('players').onchange = e => { const i = +e.target.id.slice(1); if (e.target.id[0] === 'p') set.players[i].n = e.target.value; else set.players[i].t = +e.target.value; store.set('set', set); };
+$('players').oninput = $('players').onchange = e => { const i = +e.target.id.slice(1); if (e.target.id[0] === 'p') set.players[i].n = e.target.value; else if (e.target.id[0] === 'b') set.players[i].b = +e.target.value; else set.players[i].t = +e.target.value; store.set('set', set); };
 $('players').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.x) set.players.splice(+b.dataset.x, 1); else { const i = +b.dataset.up; [set.players[i-1], set.players[i]] = [set.players[i], set.players[i-1]]; }
@@ -67,11 +67,16 @@ $('players').onclick = e => {
 };
 $('addp').onclick = () => { set.players.push({n:'Joueur ' + (set.players.length + 1), t:set.players.length % 2}); drawHome(); };
 
+$('addb').onclick = () => { set.players.push({n:'Robot', b:2, t:set.players.length % 2}); drawHome(); };
+$('gotour').onclick = () => Tour.open();
+
 function newGame() {
-  const P = set.players.map((p, i) => ({n:p.n.trim() || 'Joueur ' + (i + 1), t:p.t}));
-  let sides = P.map(p => ({name:p.n, players:[p.n]}));
+  const P = set.players.map((p, i) => ({n:p.b ? 'Robot ' + Robot.LEVELS[p.b].t : p.n.trim() || 'Joueur ' + (i + 1), t:p.t, b:p.b || 0}));
+  P.forEach((p, i) => { const k = P.slice(0, i).filter(q => q.b && q.b === p.b).length; if (p.b && k) p.x = p.n + ' ' + (k + 1); }); P.forEach(p => { if (p.x) p.n = p.x; });
+  if (P.every(p => p.b)) return void ($('msg').textContent = 'Il faut au moins un joueur humain.');
+  let sides = P.map(p => ({name:p.n, players:[p.n], bots:[p.b]}));
   if (set.teams) {
-    sides = [0, 1, 2].map(t => ({name:'Équipe ' + 'ABC'[t], players:P.filter(p => p.t === t).map(p => p.n)})).filter(s => s.players.length);
+    sides = [0, 1, 2].map(t => ({name:'Équipe ' + 'ABC'[t], players:P.filter(p => p.t === t).map(p => p.n), bots:P.filter(p => p.t === t).map(p => p.b)})).filter(s => s.players.length);
     if (sides.length < 2) return void ($('msg').textContent = 'Répartissez les joueurs dans au moins deux équipes.');
   }
   if (set.mode === 'killer' && sides.length < 2) return void ($('msg').textContent = 'Le Killer se joue à deux ou plus.');
@@ -88,8 +93,8 @@ $('startcam').onclick = () => { unlockVoice(); if (newGame()) openCalib(); };
 $('resume').onclick = () => { unlockVoice(); show('game'); update(); };
 
 function show(id) {
-  for (const s of ['home', 'game', 'calib']) $(s).hidden = s !== id;
-  if (id === 'home') { drawHome(); stopCam(); } if (id !== 'calib') wake(id === 'game');
+  for (const s of ['home', 'game', 'calib', 'tour']) $(s).hidden = s !== id;
+  if (id === 'home') drawHome(); if (id === 'home' || id === 'tour') stopCam(); if (id !== 'tour') Tour.leave(); if (id !== 'calib') wake(id === 'game');
   scrollTo(0, 0);
 }
 
@@ -243,7 +248,7 @@ function update() {
     }).join('');
   }
   drawKeys();
-  $('undo').disabled = !game.ev.length; if (!$('past').hidden) drawPast(); $('miss').disabled = $('kb').disabled = T.over || done;
+  $('undo').disabled = !game.ev.length; if (!$('past').hidden) drawPast(); $('miss').disabled = $('kb').disabled = T.over || done || !!bot();
   $('end').hidden = !S.over;
   if (S.over) drawEnd(); else if (game.done) { game.done = false; saveGame(); store.set('hist', store.get('hist', []).filter(h => h.id !== game.id)); }
   camText(); layout(); refreshMaps(); arm();
@@ -252,7 +257,7 @@ function update() {
 let kmul = 1;
 function drawKeys() {
   if (cam.on) return;
-  const c = S.cfg, s = S.sides[S.cur], off = S.turn.over || S.legWin !== null ? 'disabled' : '', crk = c.mode === 'cricket';
+  const c = S.cfg, s = S.sides[S.cur], off = S.turn.over || S.legWin !== null || bot() ? 'disabled' : '', crk = c.mode === 'cricket';
   seg($('kmult'), [[1, 'Simple'], [2, 'Double'], [3, 'Triple']], kmul, v => { kmul = v; drawKeys(); });
   // Numéros utiles mis en avant : la cible du moment selon le jeu.
   const tgt = c.mode === 'clock' ? [Engine.clockTargets(c)[s.pos]] : c.mode === 'shanghai' ? [S.round] : c.mode === 'killer' ? (s.killer ? S.sides.filter(q => q !== s && q.lives).map(q => q.num) : [s.num]) : [];
@@ -279,6 +284,7 @@ function drawEnd() {
   const x = c.mode === 'x01', cu = ['shanghai', 'countup'].includes(c.mode);
   const cols = [['Fléch.', t => t.darts], [byHits(c) ? 'Fléch. qui touchent' : 'Moyenne par tour', t => rate(t, c) || '–'], ...(x || cu ? [['Meilleur tour', t => t.best]] : []), ...(x ? [['180', t => t.s180]] : []), ...(cu ? [['Points', t => t.pts]] : [])];
   $('stats').innerHTML = `<table><thead><tr><th></th>${cols.map(q => `<th>${q[0]}</th>`).join('')}</tr></thead><tbody>${S.sides.flatMap(s => s.players.map((n, i) => `<tr><td>${esc(n)}</td>${cols.map(q => `<td>${q[1](s.st[i])}</td>`).join('')}</tr>`)).join('')}</tbody></table>`;
+  const tr = !!c.tour; $('valid2').hidden = !tr; $('again').hidden = tr; $('endhome').textContent = tr ? 'Retour au tournoi sans valider' : 'Changer de jeu';
   if (!game.done) {
     game.done = true; saveGame();
     store.set('hist', [{id:game.id, d:Date.now(), g:title(c), w:w.length > 1 ? 'Égalité' : w[0]}, ...store.get('hist', []).filter(h => h.id !== game.id)].slice(0, 50));
@@ -286,14 +292,17 @@ function drawEnd() {
 }
 
 // ---------- Actions ----------
+// Niveau du robot si c'est à lui de jouer, sinon 0.
+const bot = () => { const b = S && S.cfg.sides[S.cur].bots; return b && b[S.pi] || 0; };
 function addDart(d) {
-  if (S.over || S.legWin !== null || S.turn.over) return false;
+  if (S.over || S.legWin !== null || S.turn.over || (bot() && !d.bot)) return false;
   game.ev.push({t:'d', ...d}); update(); announce(d); return true;
 }
 function nextTurn() { if (S.over) return; game.ev.push({t:'n'}); update(); if (S.over) announceEnd(); else speakTurn(); }
 $('undo').onclick = $('endundo').onclick = () => {
   // Le passage au joueur suivant est automatique : l'annuler annule aussi la fléchette d'avant.
-  const e = game.ev.pop(); if (e?.t === 'n' && game.ev.length && game.ev[game.ev.length - 1].t === 'd') game.ev.pop();
+  const back = () => { const e = game.ev.pop(); if (e?.t === 'n' && game.ev.length && game.ev[game.ev.length - 1].t === 'd') game.ev.pop(); };
+  back(); for (S = Engine.replay(game.cfg, game.ev); bot() && game.ev.length; S = Engine.replay(game.cfg, game.ev)) back();      // on remonte jusqu'à un joueur humain
   closePad(); update();
 };
 const absorb = () => { if (cam.on && cam.st === 'unknown') cam.trk.absorb(); };   // fléchette mal vue, saisie à la main
@@ -304,16 +313,18 @@ let autoT = 0, overAt = 0;
 const waiting = () => S && !S.over && (S.turn.over || S.legWin !== null);
 function arm() {
   clearTimeout(autoT); $('act').classList.remove('bascule');
-  if (!waiting()) { overAt = 0; return; }
+  if (!waiting()) overAt = 0;
+  if (!S || S.over || $('game').hidden || ['pad', 'past', 'maps'].some(i => !$(i).hidden)) return;           // une correction est en cours
+  if (!waiting()) { if (bot()) autoT = setTimeout(() => { if (bot() && !waiting() && !S.over) addDart(Robot.lance(S, Engine, Vision, bot())); }, S.turn.darts.length ? 1100 : 1500); return; }
   overAt = overAt || Date.now();
-  if ($('game').hidden || ['pad', 'past', 'maps'].some(i => !$(i).hidden)) return;           // une correction est en cours
-  if (cam.on && (cam.trk.onBoard || cam.trk.removing)) return;
+  if (cam.on && !bot() && (cam.trk.onBoard || cam.trk.removing)) return;
   const t = S.legWin !== null ? 3500 : 1500; $('act').style.setProperty('--t', t + 'ms'); void $('act').offsetWidth; $('act').classList.add('bascule');
   autoT = setTimeout(() => { if (waiting()) nextTurn(); }, t);
 }
-const stuck = () => cam.on && waiting() && overAt && Date.now() - overAt > 12000;            // retrait non vu par la caméra
-$('quit').onclick = () => { closePad(); $('past').hidden = $('maps').hidden = true; clearTimeout(autoT); show('home'); };
-$('endhome').onclick = () => show('home');
+const stuck = () => cam.on && !bot() && waiting() && overAt && Date.now() - overAt > 12000;            // retrait non vu par la caméra
+$('quit').onclick = () => { closePad(); $('past').hidden = $('maps').hidden = true; clearTimeout(autoT); if (game.cfg.tour) Tour.open(true); else show('home'); };
+$('endhome').onclick = () => { if (game.cfg.tour) Tour.open(true); else show('home'); };
+$('valid2').onclick = () => { if (Tour.finish(game.cfg, S)) Tour.open(true); else show('home'); };
 $('again').onclick = () => {
   const c = JSON.parse(JSON.stringify(game.cfg)); c.sides.push(c.sides.shift());
   if (c.numbers) c.numbers.push(c.numbers.shift());
@@ -400,6 +411,7 @@ function camText() {
   if (!S) return;
   let t = TXT[cam.on ? cam.st : ''] || ''; const over = S.turn.over || S.legWin !== null;
   if (cam.on && over && cam.st !== 'moved') t = 'Retirez les fléchettes pour continuer';
+  if (cam.on && bot()) t = 'Le robot joue…';
   $('camtxt').textContent = t; $('cambtn').textContent = stuck() ? 'Passer' : cam.on ? 'Recaler' : 'Caméra';
   $('dot').className = !cam.on ? '' : ['moved', 'unknown', 'big'].includes(cam.st) ? 'no' : ['motion', 'wait'].includes(cam.st) || over ? 'mv' : 'ok';
 }
@@ -610,7 +622,7 @@ function watch() {
     else {
       const r = cam.roi; cam.cx.drawImage(v, r.x0, r.y0, r.sw, r.sh, 0, 0, r.w, r.h);
       cam.buf = Vision.warp(cam.cx.getImageData(0, 0, r.w, r.h).data, r.w, cam.map, cam.buf);
-      const e = cam.trk.tick(cam.buf, S.turn.over || S.legWin !== null || S.over ? 0 : 3 - S.turn.darts.length);
+      const e = cam.trk.tick(cam.buf, S.turn.over || S.legWin !== null || S.over || bot() ? 0 : 3 - S.turn.darts.length);
       seen(e);
     }
   }
@@ -621,11 +633,14 @@ function seen(e) {
     const s = Vision.scoreAt(f.x, f.y, cam.prof), alt = Vision.alternatives(f.x, f.y, cam.prof).filter(a => a.n * a.m !== s.n * s.m);
     addDart({n:s.n, m:s.m, x:+f.x.toFixed(1), y:+f.y.toFixed(1), alt, auto:1});
   }
-  if (e.type === 'cleared' && !S.over && (S.turn.over || S.turn.darts.length || S.legWin !== null)) nextTurn();
+  if (e.type === 'cleared' && !S.over && !bot() && (S.turn.over || S.turn.darts.length || S.legWin !== null)) nextTurn();
   if (e.type === 'unknown' && cam.st !== 'unknown') say('Fléchette mal vue');
   if (e.type === 'moved' && cam.st !== 'moved') say('La caméra a bougé');
   if (cam.st !== e.type || stuck() !== ($('cambtn').textContent === 'Passer')) { cam.st = e.type; camText(); }
 }
+
+// ---------- Tournoi ----------
+const Tour = TournoiUI({$, esc, seg, store, show, launch, openCalib, unlockVoice, game:() => game, resume:() => { unlockVoice(); show('game'); update(); }});
 
 // ---------- Démarrage ----------
 if (game && !game.done && game.ev.length) { show('game'); update(); } else show('home');
@@ -633,7 +648,7 @@ window.appReady = true;
 // Un badge d'hébergeur (Netlify…) flotte en bas de l'écran : on remonte les boutons pour qu'il ne cache rien.
 let lift = 0;
 setInterval(() => {
-  const ours = ['home', 'game', 'calib', 'video'], els = new Set([...document.querySelectorAll('iframe'), ...[...document.body.children, ...document.documentElement.children].filter(e => !ours.includes(e.id) && !/^(HEAD|BODY|SCRIPT|STYLE|LINK)$/.test(e.tagName))]);
+  const ours = ['home', 'game', 'calib', 'tour', 'video'], els = new Set([...document.querySelectorAll('iframe'), ...[...document.body.children, ...document.documentElement.children].filter(e => !ours.includes(e.id) && !/^(HEAD|BODY|SCRIPT|STYLE|LINK)$/.test(e.tagName))]);
   let n = 0;
   els.forEach(e => { const r = e.getBoundingClientRect(); if (r.width > 20 && r.height > 10 && r.height < 100 && r.bottom > innerHeight - 40 && r.top < innerHeight && getComputedStyle(e).position === 'fixed') n = Math.max(n, Math.ceil(innerHeight - r.top)); });
   if (n !== lift) { lift = n; document.documentElement.style.setProperty('--bot', n ? `max(env(safe-area-inset-bottom,0px),${n}px)` : 'env(safe-area-inset-bottom,0px)'); }

@@ -122,9 +122,9 @@ const Engine = (() => {
       const best = S.sides.map((o, i) => i).filter(i => cmp(v[i], top) === 0);
       S.limit = !['shanghai', 'countup'].includes(c.mode);
       if (best.length === 1) win = best[0];
-      else {                                          // égalité : manche nulle, ou partie nulle si elle n'a qu'une manche
+      else {                                          // égalité : partie nulle si elle n’a qu’une manche ; sinon, ou en tournoi éliminatoire (ko), on rejoue la manche
         S.legWin = best;
-        if ((c.legs || 1) === 1 && (c.sets || 1) === 1) { S.over = true; S.winners = best; }
+        if ((c.legs || 1) === 1 && (c.sets || 1) === 1 && !c.ko) { S.over = true; S.winners = best; }
         return;
       }
     }

@@ -22,3 +22,4 @@ s=r({mode:'countup',rounds:1,sides:sd(1)},'S1 0 0');A(s.over);
 // corriger la dernière fléchette d'une partie finie à la limite
 const g={...x,legs:1,sets:1,sides:sd(2)},ev=p('S20 / S5 / S20 / 0 0 0'),f=E.amend(g,ev,ev.length-1,{n:20,m:3});s=E.replay(g,f.ev);A(f.lost===0&&s.over);A.deepEqual(s.winners,[1]);
 console.log('tours OK');
+{const s=r({mode:'x01',start:301,in:'single',out:'double',rounds:1,ko:true},'S20 0 0 / S20 0 0 /');A(!s.over&&s.legNo===2);console.log('ko OK')}

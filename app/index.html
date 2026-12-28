@@ -47,11 +47,12 @@ h1,h2,p{margin:0}[hidden]{display:none!important}
 #ver{color:var(--dim);margin-top:24px;font-size:15px}#msg{color:#ffb3a8}
 </style>
 <main id="home" class="screen"><div id="hero"><claude-share></claude-share><h1>Compteur de fléchettes</h1></div><div class="wrap">
+<button id="gotour">Tournoi, de 2 à 8 équipes</button>
 <h2>Jeu</h2><div id="modes"></div><p id="rule"></p><div id="opts"></div>
-<h2>Joueurs</h2><div id="teams" class="opt"></div><div id="players"></div><button id="addp">Ajouter un joueur</button>
+<h2>Joueurs</h2><div id="teams" class="opt"></div><div id="players"></div><div class="r2"><button id="addp">Ajouter un joueur</button><button id="addb">Ajouter un robot</button></div>
 <h2>Annonces vocales</h2><div class="seg" id="voice"></div>
 <div id="histbox" hidden><h2>Dernières parties</h2><ul id="hist"></ul></div>
-<p id="ver">Version 13</p>
+<p id="ver">Version 14</p>
 </div><div id="startbar"><p id="msg" role="alert"></p><noscript>JavaScript est désactivé dans Safari.</noscript><button id="resume" hidden>Reprendre la partie en cours</button><button id="startcam" class="go">Jouer avec la caméra</button><button id="start">Jouer sans caméra</button></div></main>
 
 <style>
@@ -119,7 +120,7 @@ table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:center;f
 <section id="pad" hidden><div class="hd"><b id="padt"></b><button id="padx">Fermer</button></div><div id="alts"></div><div class="seg" id="mult"></div><div id="nums"></div><div id="warn" role="alert" hidden><p id="warnt"></p><div><button id="warnok" class="go">Corriger quand même</button><button id="warnno">Ne rien changer</button></div></div></section>
 <section id="opening" hidden><p id="opt" aria-live="assertive">Ouverture de la caméra…</p><p id="oph">Si l’iPhone le demande, touchez « Autoriser ».</p><button id="opplay" class="go" hidden>Afficher l’image</button><button id="opstop">Annuler</button></section>
 <section id="camerr" hidden><div class="wrap"><h2 id="cet"></h2><ol id="ces"></ol><p id="cec"></p><a id="cesaf" hidden>Ouvrir dans Safari</a><button id="cer" class="go">Réessayer</button><button id="cex">Continuer sans caméra</button></div></section>
-<section id="end" hidden><div class="wrap"><h2 id="endt"></h2><p id="ends"></p><div id="stats"></div><div id="endmaps"><h3>Cartes de chaleur</h3><p class="hint">Plus c’est clair, plus il y a de fléchettes. Touchez une carte pour l’agrandir.</p><div class="heats" id="endl"></div></div><div class="acts"><button id="again" class="go">Revanche</button><button id="endfix">Correction</button><button id="endundo">Annuler la dernière fléchette</button><button id="endhome">Changer de jeu</button></div></div></section>
+<section id="end" hidden><div class="wrap"><h2 id="endt"></h2><p id="ends"></p><div id="stats"></div><div id="endmaps"><h3>Cartes de chaleur</h3><p class="hint">Plus c’est clair, plus il y a de fléchettes. Touchez une carte pour l’agrandir.</p><div class="heats" id="endl"></div></div><div class="acts"><button id="valid2" class="go" hidden>Valider pour le tournoi</button><button id="again" class="go">Revanche</button><button id="endfix">Correction</button><button id="endundo">Annuler la dernière fléchette</button><button id="endhome">Changer de jeu</button></div></div></section>
 </main>
 
 <style>
@@ -129,9 +130,24 @@ table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:center;f
 #rings label{display:grid;grid-template-columns:130px 1fr;align-items:center;min-height:40px}#rings input{width:100%;accent-color:var(--red)}
 @media(orientation:landscape) and (max-height:560px){#calib{flex-direction:row}#cp{width:300px;max-height:none;align-content:start}}
 </style>
+<style>
+#gotour{width:100%;margin-top:14px;min-height:56px;font-size:21px;background:var(--grn2);color:#fff}.r2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.r2 button{padding-inline:6px;line-height:1.1}.r2 button:only-child{grid-column:1/-1}.pl select.bot{flex:1;width:auto;font-size:19px;height:48px}
+#tour{padding-bottom:calc(24px + var(--bot))}#tbar{display:flex;align-items:center;gap:10px;margin-inline:-16px;padding:calc(8px + var(--top)) 16px 8px;background:var(--grn);position:sticky;top:0;z-index:2}#tbar b{flex:1;font-size:26px;line-height:1.05;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tbox{max-width:760px;margin:auto;display:grid;gap:8px;padding-top:14px}#tbox h2{font-size:22px;margin:14px 0 0}#tbox .hint{margin:0}#tbox input,#tbox textarea{width:100%;background:var(--blk2);border:0;border-radius:6px;padding:0 12px;height:48px;font-size:19px}#tbox textarea{height:auto;padding:10px;font:14px monospace;word-break:break-all}
+.tjoin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}.tnote{background:#e9b500;color:var(--blk);border-radius:6px;padding:10px 12px;font-weight:600}.tli{text-align:left;padding:10px 14px;line-height:1.2}.tli b{display:block;font-size:22px}.tli span{color:var(--dim);font-weight:500}
+.tt{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(0,1.1fr);gap:6px;align-items:center}.tt b{color:var(--dim);text-align:center}.stp{display:grid;grid-template-columns:56px 1fr 56px;align-items:center;text-align:center}.stp b{font-size:26px}.stp button{font-size:26px;padding:0}
+.fmts{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}.fmts button{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;text-align:left;padding:10px 12px;line-height:1.2}.fmts b{font-size:21px}.fmts span{grid-column:1/-1;font-weight:500;opacity:.8}.fmts i{font-style:normal;grid-row:1;grid-column:2}
+.thead{display:grid;gap:4px}.thead p{color:var(--dim)}.tcode{font-size:20px}.tcode b{color:var(--crm);font-size:34px;letter-spacing:.08em}#tst:empty{display:none}#tst.ok{color:#35c77f}.champ{background:var(--crm);color:var(--blk);border-radius:8px;padding:14px 16px}.champ b{display:block;font-size:44px;line-height:1.05;overflow-wrap:anywhere}.champ ol{margin:8px 0 0;padding-left:22px;font-size:20px}
+.mts{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}.mt{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:2px 10px;align-items:center;padding:7px 12px 9px;line-height:1.15;font-size:21px;width:100%}.mt small{grid-column:1/-1;text-align:left;color:var(--dim);font-size:15px;font-weight:500}.mt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}.mt span:last-child{text-align:right}.mt b{font-size:24px;min-width:44px}.mt.ready{background:var(--grn)}.mt.ready small{color:var(--crm)}.mt.live{background:#8d1c22}.mt.live small{color:var(--crm)}.mt .lo{opacity:.5}.mt.wait{opacity:.55;font-size:18px}
+.stand{background:var(--blk2);border-radius:6px;font-size:19px;table-layout:auto}.stand th,.stand td{padding:6px 6px}.stand th:last-child,.stand td:last-child{padding-right:10px}.stand td:nth-child(2),.stand th:nth-child(2){text-align:left;width:99%;max-width:0}.stand th:first-child,.stand td:first-child{width:28px;font-size:18px}.stand th{color:var(--dim);font-size:15px}.stand td b{font-size:22px}.stand .q td:first-child{background:var(--grn2);color:#fff}
+.serie{display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:center}.serie div{background:var(--grn);border-radius:8px;padding:12px}.serie b{display:block;font-size:72px;line-height:1}.serie span{font-size:22px}
+.brk{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:10px;overflow-x:auto;align-items:stretch;padding-bottom:8px}.brk>div{display:flex;flex-direction:column;justify-content:space-around;gap:8px}.brk .mt{grid-template-columns:minmax(0,1fr) auto}.brk .mt small{grid-row:1}.brk .mt span{grid-column:1;grid-row:2;text-align:left}.brk .mt span:last-child{grid-row:3;text-align:left}.brk .mt b{grid-column:2;grid-row:2/4;min-width:0}
+.del{margin-top:26px;color:var(--dim)}#tsheet{position:fixed;inset:auto 0 0;z-index:5;background:var(--blk2);padding:12px 14px calc(14px + var(--bot));display:grid;gap:7px;max-width:760px;margin:auto;max-height:100%;overflow:auto;box-shadow:0 -10px 60px 30px #000c}#tsheet button{background:#3a362f}#tsheet .go{background:var(--red)}#tsheet [aria-pressed=true]{background:var(--crm)}#tsheet .hd{display:flex;align-items:center;gap:8px}#tsheet .hd b{flex:1;color:var(--dim);font-weight:600}#tsheet h2{font-size:20px;margin:6px 0 0}#tsheet .hint{margin:0}.vs{font-size:28px;font-weight:700;line-height:1.1;overflow-wrap:anywhere}#tsheet .seg button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+<main id="tour" class="screen" hidden><div id="tbar"><button id="tback">Retour</button><b id="ttl"></b></div><div id="tbox"></div><section id="tsheet" hidden></section></main>
 <!-- Toujours affichée, minuscule : un iPhone arrête une vidéo placée dans un écran masqué. -->
 <video id="video" playsinline webkit-playsinline muted autoplay aria-hidden="true"></video>
 <main id="calib" class="screen" hidden><div id="view"><canvas id="ov"></canvas></div>
 <div id="cp"><p id="hint" aria-live="polite"></p><div class="seg" id="kind"></div><div id="rings" hidden></div>
 <div class="r"><button id="auto">Caler automatiquement</button><button id="turn">Tourner les numéros</button><button id="cancel">Retour</button></div><button id="valid" class="go">Cible vide : c’est parti</button></div></main>
-<script src="engine.js"></script><script src="vision.js"></script><script src="app.js"></script></body></html>
+<script src="engine.js"></script><script src="vision.js"></script><script src="robot.js"></script><script src="tournoi.js"></script><script src="tournoi-ui.js"></script><script src="app.js"></script></body></html>
