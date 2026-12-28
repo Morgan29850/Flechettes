@@ -135,7 +135,7 @@ const Engine = (() => {
     }
   }
   // log : tours terminés, pour pouvoir les corriger ; at = position de l'évènement « suivant ».
-  const keep = (S, at) => S.log.push({name:S.player, side:S.cur, round:S.round, leg:S.legNo, darts:S.turn.darts, bust:S.turn.bust, pts:S.turn.pts, at});
+  const keep = (S, at) => S.log.push({name:S.player, side:S.cur, pi:S.pi, round:S.round, leg:S.legNo, darts:S.turn.darts, bust:S.turn.bust, pts:S.turn.pts, at});
   function next(S, at) {
     if (S.over) return;
     if (S.legWin !== null) {

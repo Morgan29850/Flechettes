@@ -297,7 +297,7 @@ p {
 <h2>Joueurs</h2><div id="teams" class="opt"></div><div id="players"></div><button id="addp">Ajouter un joueur</button>
 <h2>Annonces vocales</h2><div class="seg" id="voice"></div>
 <div id="histbox" hidden><h2>Dernières parties</h2><ul id="hist"></ul></div>
-<p id="ver">Version 12 (Safari)</p>
+<p id="ver">Version 13 (Safari)</p>
 </div><div id="startbar"><p id="msg" role="alert"></p><noscript>JavaScript est désactivé dans Safari.</noscript><button id="resume" hidden>Reprendre la partie en cours</button><button id="startcam" class="go">Jouer avec la caméra</button><button id="start">Jouer sans caméra</button></div></main>
 
 <style>
@@ -393,16 +393,32 @@ p {
   width: 100%;
 }
 #draw {
+  position: absolute;
+  left: 0;
+  top: 0;
   width: 100%;
   height: 100%;
-  min-height: 0;
-  display: grid;
-  place-items: center;
 }
-#draw svg {
-  width: 100%;
-  height: 100%;
-  max-height: min(100%, 60vh);
+#act {
+  position: relative;
+}
+#heat {
+  display: none;
+}
+#game.live #heat {
+  display: block;
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  min-height: 40px;
+  padding: 4px 12px;
+  background: #171614d9;
+  color: var(--crm);
+  font-size: 17px;
+  z-index: 1;
+}
+#game.live #heatb {
+  display: none;
 }
 #live {
   position: absolute;
@@ -638,9 +654,6 @@ thead b {
   gap: 6px;
   padding: 4px 12px calc(8px + var(--bot));
 }
-#btns .go {
-  grid-column: 1/-1;
-}
 @media (orientation: landscape) and (max-height: 560px) {
   #game {
     display: grid;
@@ -700,20 +713,6 @@ thead b {
   }
   #others .row b {
     font-size: 24px;
-  }
-  #btns .go {
-    grid-column: auto;
-    font-size: 18px;
-    min-height: 48px;
-  }
-  #btns.over {
-    grid-template-columns: 1fr 1fr 1.4fr;
-  }
-  #btns.over #miss {
-    display: none;
-  }
-  #btns.over #kb {
-    display: none;
   }
   #game.live.zoom #act {
     grid-row: 2/5;
@@ -783,7 +782,10 @@ thead b {
 }
 #game.man #btns {
   order: 5;
-  grid-template-columns: 1fr 1.15fr 1.9fr;
+  grid-template-columns: 1fr 1.15fr 1fr;
+}
+#game.man #fin {
+  order: 2;
 }
 #others .chips {
   display: grid;
@@ -872,37 +874,27 @@ thead b {
   min-height: 52px;
   font-size: 20px;
 }
-#game.man #btns #next {
-  grid-column: auto;
-  font-size: 22px;
-}
-#next.soft {
-  background: #3a362f;
-  color: var(--crm);
-}
 #game.man #fin:not([hidden]) {
-  display: grid;
-  gap: 3px;
-  align-content: center;
-  align-self: stretch;
-  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   background: var(--crm);
   color: var(--blk);
-  padding: 4px 10px;
+  padding: 4px 12px;
   line-height: 1.1;
+  white-space: nowrap;
   overflow: hidden;
 }
 #fin small {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 #fin b {
-  font-size: 27px;
-  font-size: min(27px, 24cqh);
-  line-height: 1.05;
+  font-size: 24px;
 }
 #fin span {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 600;
 }
 #game.man.tab #act {
@@ -932,9 +924,6 @@ thead b {
 }
 #game.man.tab #big.txt {
   font-size: 34px;
-}
-#game.man.fini #act {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
 }
 @media (orientation: portrait) and (max-height: 575px) {
   #game.man #slots button {
@@ -971,23 +960,13 @@ thead b {
   .chip small.vies {
     display: block;
   }
-  #game.man #fin span + span {
-    display: none;
-  }
-  #fin small {
-    font-size: 13px;
-  }
 }
 @media (orientation: portrait) and (max-height: 640px) {
   #knums button {
     min-height: 41px;
   }
   #game.man #fin:not([hidden]) {
-    gap: 0;
-    padding: 2px 10px;
-  }
-  #fin span {
-    font-size: 17px;
+    padding: 2px 12px;
   }
   #game.man #btns button {
     min-height: 48px;
@@ -998,7 +977,21 @@ thead b {
 }
 @media (orientation: landscape) and (max-height: 560px) {
   #game.man {
-    grid-template: auto auto minmax(0, 1fr) auto/1.05fr 1fr;
+    grid-template: auto auto minmax(0, 1fr) auto auto/1.05fr 1fr;
+  }
+  #game.man #fin {
+    grid-column: 1;
+    grid-row: 4;
+  }
+  #game.man #fin:not([hidden]) {
+    padding: 2px 12px;
+    gap: 6px;
+  }
+  #fin b {
+    font-size: 21px;
+  }
+  #fin span {
+    font-size: 15px;
   }
   #game.man #others {
     grid-column: 1;
@@ -1011,17 +1004,17 @@ thead b {
   }
   #game.man #slots {
     grid-column: 1;
-    grid-row: 4;
+    grid-row: 5;
   }
   #game.man #keys {
     grid-column: 2;
-    grid-row: 2/4;
+    grid-row: 2/5;
     align-content: center;
     padding: 2px 12px 2px 8px;
   }
   #game.man #btns {
     grid-column: 2;
-    grid-row: 4;
+    grid-row: 5;
     padding-left: 8px;
   }
   #game.man .chip {
@@ -1110,6 +1103,130 @@ thead b {
   #nums button {
     min-height: 44px;
     font-size: 22px;
+  }
+}
+@media (orientation: landscape) and (max-height: 338px) {
+  #knums button {
+    min-height: 36px;
+    font-size: 22px;
+  }
+  #kmult button {
+    min-height: 36px;
+  }
+  #kmult {
+    min-height: 36px;
+  }
+  #game.man #btns button {
+    min-height: 44px;
+  }
+  #game.man #slots button {
+    min-height: 46px;
+  }
+  #knums.crk button {
+    min-height: 50px;
+  }
+}
+#act.bascule::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 6px;
+  width: 100%;
+  background: var(--crm);
+  transform-origin: left;
+  animation: remplir var(--t,1.5s) linear;
+}
+@keyframes remplir {
+  from {
+    transform: scaleX(0);
+  }
+}
+#maps {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 7;
+  background: var(--blk);
+  overflow: auto;
+  padding: calc(10px + var(--top)) 12px calc(16px + var(--bot));
+}
+#maps > * {
+  max-width: 1000px;
+  margin-inline: auto;
+}
+#maps .hd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#maps .hd b {
+  flex: 1;
+  font-size: 26px;
+}
+.hint {
+  color: var(--dim);
+  font-size: 16px;
+  margin: 2px 0 8px;
+}
+#end .hint {
+  color: var(--crm);
+}
+#end h3 {
+  margin: 6px 0 0;
+  font-size: 26px;
+}
+.heats {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(var(--c), minmax(0, 1fr));
+}
+.ht {
+  background: var(--blk2);
+  border-radius: 8px;
+  padding: 8px;
+  text-align: center;
+  min-height: 0;
+  display: block;
+  width: 100%;
+  line-height: 1.2;
+  font-weight: 500;
+}
+#end .ht {
+  background: var(--blk);
+}
+.ht canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.ht b {
+  display: block;
+  font-size: 22px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ht span {
+  display: block;
+  font-size: 16px;
+  color: var(--dim);
+}
+.ht.wide {
+  grid-column: 1/-1;
+}
+.ht.wide canvas {
+  max-width: min(100%, 78vh);
+  margin: auto;
+}
+@media (orientation: portrait) and (max-width: 700px) {
+  .heats.n3 .ht:last-child:not(.wide),
+  .heats.n5 .ht:last-child:not(.wide) {
+    grid-column: 1/-1;
+    width: calc(50% - 4px);
+    justify-self: center;
   }
 }
 #past {
@@ -1322,16 +1439,18 @@ thead b {
 </style>
 <main id="game" class="screen" hidden>
 <div id="bar"><button id="quit">Quitter</button><b id="title"></b><span id="leg"></span><button id="barcam">Caméra</button></div>
-<section id="act"><div id="pts"><div id="who"></div><div id="big"></div><div id="sub"></div></div><div id="bd"><div id="draw"></div><canvas id="live" hidden role="img" aria-label="Image en direct de la cible"></canvas><button id="zoom" hidden>Agrandir</button></div><div id="fin" aria-live="polite" hidden></div></section>
+<section id="act"><div id="pts"><div id="who"></div><div id="big"></div><div id="sub"></div></div><div id="bd"><canvas id="draw" role="img" aria-label="Carte de chaleur du joueur en cours"></canvas><canvas id="live" hidden role="img" aria-label="Image en direct de la cible"></canvas><button id="zoom" hidden>Agrandir</button></div><button id="heat">Cartes</button></section>
+<section id="fin" aria-live="polite" hidden></section>
 <section id="slots" aria-label="Fléchettes du tour"></section><section id="others"></section>
 <section id="cam"><i id="dot"></i><span id="camtxt" aria-live="polite">Saisie à la main</span><button id="cambtn">Caméra</button></section>
 <section id="keys" aria-label="Saisie des fléchettes"><div class="seg" id="kmult"></div><div id="knums"></div></section>
-<section id="btns"><button id="undo">Annuler</button><button id="back">Correction</button><button id="miss">Raté</button><button id="kb">Saisir</button><button id="next" class="go" hidden>Joueur suivant</button></section>
+<section id="btns"><button id="undo">Annuler</button><button id="back">Correction</button><button id="miss">Raté</button><button id="kb">Saisir</button><button id="heatb">Cartes</button></section>
+<section id="maps" hidden><div class="hd"><b>Cartes de chaleur</b><button id="mapsx">Fermer</button></div><p class="hint">Plus c’est clair, plus il y a de fléchettes. Touchez une carte pour l’agrandir.</p><div class="heats" id="mapsl"></div></section>
 <section id="past" hidden><div class="hd"><b>Correction</b><button id="pastx">Fermer</button></div><p>Touchez une fléchette pour la corriger. Les scores sont recalculés.</p><div id="turns"></div></section>
 <section id="pad" hidden><div class="hd"><b id="padt"></b><button id="padx">Fermer</button></div><div id="alts"></div><div class="seg" id="mult"></div><div id="nums"></div><div id="warn" role="alert" hidden><p id="warnt"></p><div><button id="warnok" class="go">Corriger quand même</button><button id="warnno">Ne rien changer</button></div></div></section>
 <section id="opening" hidden><p id="opt" aria-live="assertive">Ouverture de la caméra…</p><p id="oph">Si l’iPhone le demande, touchez « Autoriser ».</p><button id="opplay" class="go" hidden>Afficher l’image</button><button id="opstop">Annuler</button></section>
 <section id="camerr" hidden><div class="wrap"><h2 id="cet"></h2><ol id="ces"></ol><p id="cec"></p><a id="cesaf" hidden>Ouvrir dans Safari</a><button id="cer" class="go">Réessayer</button><button id="cex">Continuer sans caméra</button></div></section>
-<section id="end" hidden><div class="wrap"><h2 id="endt"></h2><p id="ends"></p><div id="stats"></div><div class="acts"><button id="again" class="go">Revanche</button><button id="endfix">Correction</button><button id="endundo">Annuler la dernière fléchette</button><button id="endhome">Changer de jeu</button></div></div></section>
+<section id="end" hidden><div class="wrap"><h2 id="endt"></h2><p id="ends"></p><div id="stats"></div><div id="endmaps"><h3>Cartes de chaleur</h3><p class="hint">Plus c’est clair, plus il y a de fléchettes. Touchez une carte pour l’agrandir.</p><div class="heats" id="endl"></div></div><div class="acts"><button id="again" class="go">Revanche</button><button id="endfix">Correction</button><button id="endundo">Annuler la dernière fléchette</button><button id="endhome">Changer de jeu</button></div></div></section>
 </main>
 
 <style>
@@ -1616,7 +1735,7 @@ const Engine = (() => {
       }
     }
   }
-  const keep = (S, at) => S.log.push({ name: S.player, side: S.cur, round: S.round, leg: S.legNo, darts: S.turn.darts, bust: S.turn.bust, pts: S.turn.pts, at });
+  const keep = (S, at) => S.log.push({ name: S.player, side: S.cur, pi: S.pi, round: S.round, leg: S.legNo, darts: S.turn.darts, bust: S.turn.bust, pts: S.turn.pts, at });
   function next(S, at) {
     if (S.over) return;
     if (S.legWin !== null) {
@@ -2399,20 +2518,168 @@ if (typeof module !== "undefined") module.exports = Vision;
       s += `<path d="${arc(a, 15, 171)}" fill="${c}"/><path d="${arc(a, p.ti, p.to)}${arc(a, p.di, p.do)}" fill="${k}"/><text x="${(190 * Math.sin(a * Math.PI / 180)).toFixed(1)}" y="${(8 - 190 * Math.cos(a * Math.PI / 180)).toFixed(1)}">${n}</text>`;
     });
     return `<svg viewBox="-212 -212 424 424" aria-hidden="true" font-size="24" font-weight="600" text-anchor="middle" fill="#f2e6c8"><circle r="211" fill="#171614"/><g ${dim ? 'opacity=".9"' : ""}>${s}</g><circle r="15.9" fill="#0f7a4e"/><circle r="6.6" fill="#d62f33"/>${dots}</svg>`;
-  }, dotFor2 = function(d, i) {
-    let x = d.x, y = d.y;
-    if (x === void 0) {
-      if (!d.m) return "";
-      const a = Engine.ORDER.indexOf(d.n) * Math.PI / 10, r = d.n === 25 ? d.m === 2 ? 0 : 11 : [0, 135, 165, 102][d.m];
-      x = r * Math.sin(a) + (i - 1) * 6;
-      y = -r * Math.cos(a);
+  }, spotsOf2 = function(d) {
+    if (d.x !== void 0) return [[d.x, d.y, 1]];
+    if (!d.m) return [];
+    if (d.n === 25) return d.m === 2 ? [[0, 0, 1]] : [0, 1, 2, 3, 4, 5].map((k) => [11 * Math.cos(k * Math.PI / 3), 11 * Math.sin(k * Math.PI / 3), 1 / 6]);
+    const a = Engine.ORDER.indexOf(d.n) * 18, out = [], add = (r, o, w) => {
+      const t = (a + o) * Math.PI / 180;
+      out.push([r * Math.sin(t), -r * Math.cos(t), w]);
+    };
+    if (d.m > 1) for (const o of [-5, 0, 5]) add(d.m === 2 ? 166 : 103, o, 1 / 3);
+    else {
+      for (const r of [120, 135, 150]) for (const o of [-5, 0, 5]) add(r, o, 0.08);
+      for (const [r, w] of [[40, 0.05], [60, 0.1], [82, 0.13]]) add(r, 0, w);
     }
-    const R = Math.hypot(x, y);
-    if (R > 200) {
-      x *= 200 / R;
-      y *= 200 / R;
+    return out;
+  }, heatGrid2 = function(darts) {
+    const g = new Float32Array(G * G), s2 = 2 * 11 * 11;
+    for (const d of darts) for (const [x, y, w] of spotsOf2(d)) {
+      const cx = x / CELL + G / 2, cy = y / CELL + G / 2;
+      for (let j = Math.max(0, cy - 9 | 0); j < Math.min(G, cy + 10); j++) for (let i = Math.max(0, cx - 9 | 0); i < Math.min(G, cx + 10); i++) {
+        const dx = (i + 0.5 - cx) * CELL, dy = (j + 0.5 - cy) * CELL;
+        g[j * G + i] += w * Math.exp(-(dx * dx + dy * dy) / s2);
+      }
     }
-    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13" fill="#ffe14d" stroke="#171614" stroke-width="4"/><text x="${x.toFixed(1)}" y="${(y + 7).toFixed(1)}" font-size="20" fill="#171614">${i + 1}</text>`;
+    return g;
+  }, heatColor2 = function(t) {
+    let k = 1;
+    while (k < RAMP.length - 1 && t > RAMP[k][0]) k++;
+    const a = RAMP[k - 1], b = RAMP[k], f = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0])));
+    return [1, 2, 3, 4].map((i) => a[i] + (b[i] - a[i]) * f);
+  }, plainBoard2 = function(px) {
+    if (plain[px]) return plain[px];
+    if (Object.keys(plain).length > 6) plain = {};
+    const c = document.createElement("canvas");
+    c.width = c.height = px;
+    const g = c.getContext("2d");
+    g.scale(px / 424, px / 424);
+    g.translate(212, 212);
+    const disc = (r, f) => {
+      g.fillStyle = f;
+      g.beginPath();
+      g.arc(0, 0, r, 0, 7);
+      g.fill();
+    };
+    disc(211, "#12110f");
+    Engine.ORDER.forEach((n, i) => {
+      const a = (i * 18 - 99) * Math.PI / 180, b = a + Math.PI / 10, e = i % 2 === 0;
+      const sec = (r0, r1, f) => {
+        g.fillStyle = f;
+        g.beginPath();
+        g.arc(0, 0, r1, a, b);
+        g.arc(0, 0, r0, b, a, true);
+        g.closePath();
+        g.fill();
+        g.strokeStyle = "#12110f";
+        g.lineWidth = 1;
+        g.stroke();
+      };
+      sec(16, 171, e ? "#24211e" : "#5a5342");
+      sec(97, 108, e ? "#6a2a2a" : "#23503d");
+      sec(160, 171, e ? "#6a2a2a" : "#23503d");
+      g.fillStyle = "#d8ccb0";
+      g.font = '600 25px "Barlow Condensed","Arial Narrow",sans-serif';
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      const m = (i * 18 - 90) * Math.PI / 180;
+      g.fillText(n, 191 * Math.cos(m), 191 * Math.sin(m) + 1);
+    });
+    disc(16, "#23503d");
+    disc(6.6, "#6a2a2a");
+    return plain[px] = c;
+  }, paintHeat2 = function(cv, darts, max, now) {
+    const b = cv.getBoundingClientRect(), dp = Math.min(2, devicePixelRatio || 1), W = Math.round(b.width * dp), H = Math.round(b.height * dp), px = Math.min(W, H);
+    if (px < 20) return;
+    if (cv.width !== W || cv.height !== H) {
+      cv.width = W;
+      cv.height = H;
+    }
+    const g = cv.getContext("2d"), ox = (W - px) / 2, oy = (H - px) / 2;
+    g.clearRect(0, 0, W, H);
+    g.drawImage(plainBoard2(px), ox, oy);
+    const h = heatGrid2(darts);
+    max = max || Math.max(1.6, h.reduce((a, v) => Math.max(a, v), 0));
+    const t = document.createElement("canvas");
+    t.width = t.height = G;
+    const tc = t.getContext("2d"), im = tc.createImageData(G, G);
+    for (let i = 0; i < h.length; i++) {
+      const q = LUT[Math.min(255, Math.pow(h[i] / max, 0.6) * 255 | 0)];
+      im.data[i * 4] = q[0];
+      im.data[i * 4 + 1] = q[1];
+      im.data[i * 4 + 2] = q[2];
+      im.data[i * 4 + 3] = h[i] / max < 4e-3 ? 0 : q[3] * 255;
+    }
+    tc.putImageData(im, 0, 0);
+    const k = px / 424, z = G * CELL * k;
+    g.save();
+    g.beginPath();
+    g.arc(ox + px / 2, oy + px / 2, 211 * k, 0, 7);
+    g.clip();
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = "high";
+    g.drawImage(t, ox + px / 2 - z / 2, oy + px / 2 - z / 2, z, z);
+    g.restore();
+    (now || []).forEach((d, i) => {
+      const s = spotsOf2(d);
+      if (!s.length) return;
+      let x = 0, y = 0;
+      if (d.x === void 0 && d.m === 1 && d.n !== 25) [x, y] = s[4];
+      else if (d.n === 25 && d.m === 1 && d.x === void 0) [x, y] = s[0];
+      else if (s.length === 3) [x, y] = s[1];
+      else [x, y] = s[0];
+      const R = Math.hypot(x, y);
+      if (R > 200) {
+        x *= 200 / R;
+        y *= 200 / R;
+      }
+      const X = ox + px / 2 + (x + (d.x === void 0 ? (i - 1) * 7 : 0)) * k, Y = oy + px / 2 + y * k, r = Math.max(7 * dp, 13 * k);
+      g.fillStyle = "#fff";
+      g.strokeStyle = "#171614";
+      g.lineWidth = r * 0.28;
+      g.beginPath();
+      g.arc(X, Y, r, 0, 7);
+      g.fill();
+      g.stroke();
+      g.fillStyle = "#171614";
+      g.font = `700 ${r * 1.5}px "Barlow Condensed",sans-serif`;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(i + 1, X, Y + r * 0.08);
+    });
+  }, drawMaps2 = function(box) {
+    const P = S.sides.flatMap((s, i) => s.players.map((n, pi) => ({ n, d: dartsOf(i, pi) }))), open = box.querySelector(".wide"), was = open ? open.dataset.k : -1, land = innerWidth > innerHeight;
+    box.className = "heats n" + P.length;
+    box.style.setProperty("--c", P.length === 1 ? 1 : land || innerWidth > 700 ? Math.min(P.length, P.length === 4 && innerWidth < 700 ? 2 : 3) : 2);
+    box.innerHTML = P.map((p, k) => {
+      const cnt = {};
+      p.d.forEach((d) => {
+        if (d.m) {
+          const t = lab(d);
+          cnt[t] = (cnt[t] || 0) + 1;
+        }
+      });
+      const top2 = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0], out = p.d.filter((d) => !d.m).length, n = p.d.length;
+      return `<button class="ht ${+was === k ? "wide" : ""}" data-k="${k}"><canvas></canvas><b>${esc(p.n)}</b><span>${n} fléchette${n > 1 ? "s" : ""}${out ? `, ${out} ratée${out > 1 ? "s" : ""}` : ""}</span><span>${top2 && top2[1] > 1 ? `Le plus touché : ${top2[0]} (${top2[1]} fois)` : "&nbsp;"}</span></button>`;
+    }).join("");
+    const share = P.map((p) => heatGrid2(p.d).reduce((a, v) => Math.max(a, v), 0) / Math.max(1, p.d.length)), top = Math.max(...share, 1e-4);
+    const tip = box.parentNode.querySelector(".hint");
+    if (tip) tip.textContent = "Plus c’est clair, plus il y a de fléchettes." + (P.length > 1 ? " Touchez une carte pour l’agrandir." : "");
+    const paint = () => box.querySelectorAll("canvas").forEach((c, k) => paintHeat2(c, P[k].d, Math.max(1.6, top * P[k].d.length)));
+    paint();
+    box.onclick = (e) => {
+      const b = e.target.closest(".ht");
+      if (!b || P.length < 2) return;
+      const on = b.classList.contains("wide");
+      box.querySelectorAll(".ht").forEach((q) => q.classList.remove("wide"));
+      if (!on) b.classList.add("wide");
+      paint();
+      if (!on) b.scrollIntoView({ block: "nearest" });
+    };
+  }, refreshMaps2 = function() {
+    if (!cam.on && !$("game").hidden) paintHeat2($("draw"), dartsOf(S.cur, S.pi), 0, S.turn.darts);
+    if (!$("maps").hidden) drawMaps2($("mapsl"));
+    if (!$("end").hidden) drawMaps2($("endl"));
   }, update2 = function() {
     S = Engine.replay(game.cfg, game.ev);
     saveGame();
@@ -2452,12 +2719,9 @@ if (typeof module !== "undefined") module.exports = Vision;
     $("big").textContent = big;
     $("big").classList.toggle("txt", txt);
     $("sub").innerHTML = sub;
-    $("draw").innerHTML = boardSVG2(T.darts.map(dotFor2).join(""));
     $("fin").hidden = !fins.length;
-    const way = (f) => f.map(lab).join(" · ");
-    $("fin").innerHTML = fins.length ? `<small>Finish possible</small><b>${way(fins[0])}</b>${fins.slice(1).map((f) => `<span>ou ${way(f)}</span>`).join("")}` : "";
-    $("game").classList.toggle("fini", fins.length > 0);
-    $("bd").hidden = !cam.on && fins.length > 0;
+    const way = (f) => f.map(lab).join("·");
+    $("fin").innerHTML = fins.length ? `<small>Finish</small><b>${way(fins[0])}</b>${fins.slice(1).map((f) => `<span>${way(f)}</span>`).join("")}` : "";
     $("game").classList.toggle("tab", c.mode === "cricket");
     const pct = byHits(c), live = avg2(s, S.pi) || (pct ? "0 %" : "0,0");
     $("slots").innerHTML = [0, 1, 2].map((i) => {
@@ -2480,12 +2744,7 @@ if (typeof module !== "undefined") module.exports = Vision;
         return `<div class="row ${i === S.cur ? "me" : ""} ${c.mode === "killer" && !q.lives ? "out" : ""}"><span class="n">${esc(q.name)}</span><small>${q.killer ? "killer · " : ""}${a && !byHits(c) ? "moy. " : ""}${a}</small>${v}</div>`;
       }).join("");
     }
-    $("next").hidden = cam.on && !(T.over || done);
-    $("next").disabled = S.over;
-    $("next").classList.toggle("soft", !(T.over || done));
     drawKeys2();
-    $("btns").classList.toggle("over", T.over || done);
-    $("next").textContent = done ? "Manche suivante" : S.sides.length > 1 ? "Joueur suivant" : "Tour suivant";
     $("undo").disabled = !game.ev.length;
     if (!$("past").hidden) drawPast2();
     $("miss").disabled = $("kb").disabled = T.over || done;
@@ -2498,6 +2757,8 @@ if (typeof module !== "undefined") module.exports = Vision;
     }
     camText2();
     layout2();
+    refreshMaps2();
+    arm2();
   }, drawKeys2 = function() {
     if (cam.on) return;
     const c = S.cfg, s = S.sides[S.cur], off = S.turn.over || S.legWin !== null ? "disabled" : "", crk = c.mode === "cricket";
@@ -2544,6 +2805,23 @@ if (typeof module !== "undefined") module.exports = Vision;
     update2();
     if (S.over) announceEnd2();
     else speakTurn2();
+  }, arm2 = function() {
+    clearTimeout(autoT);
+    $("act").classList.remove("bascule");
+    if (!waiting()) {
+      overAt = 0;
+      return;
+    }
+    overAt = overAt || Date.now();
+    if ($("game").hidden || ["pad", "past", "maps"].some((i) => !$(i).hidden)) return;
+    if (cam.on && (cam.trk.onBoard || cam.trk.removing)) return;
+    const t = S.legWin !== null ? 3500 : 1500;
+    $("act").style.setProperty("--t", t + "ms");
+    void $("act").offsetWidth;
+    $("act").classList.add("bascule");
+    autoT = setTimeout(() => {
+      if (waiting()) nextTurn2();
+    }, t);
   }, openPad2 = function(i, past) {
     var _a;
     past = past || { ...S.turn, at: game.ev.length - 1 };
@@ -2563,6 +2841,7 @@ if (typeof module !== "undefined") module.exports = Vision;
     };
     drawPad2();
     $("pad").hidden = false;
+    arm2();
   }, drawPad2 = function() {
     seg2($("mult"), [[1, "Simple"], [2, "Double"], [3, "Triple"]], mul, (v) => {
       mul = v;
@@ -2644,7 +2923,7 @@ if (typeof module !== "undefined") module.exports = Vision;
     const over = S.turn.over || S.legWin !== null;
     if (cam.on && over && cam.st !== "moved") t = "Retirez les fléchettes pour continuer";
     $("camtxt").textContent = t;
-    $("cambtn").textContent = cam.on ? "Recaler" : "Caméra";
+    $("cambtn").textContent = stuck() ? "Passer" : cam.on ? "Recaler" : "Caméra";
     $("dot").className = !cam.on ? "" : ["moved", "unknown", "big"].includes(cam.st) ? "no" : ["motion", "wait"].includes(cam.st) || over ? "mv" : "ok";
   }, layout2 = function() {
     const g = $("game"), on = cam.on, tall = innerHeight > innerWidth;
@@ -2654,7 +2933,7 @@ if (typeof module !== "undefined") module.exports = Vision;
     $("live").hidden = $("zoom").hidden = !on;
     $("draw").hidden = on;
     $("zoom").textContent = zoom ? "Réduire" : "Agrandir";
-    g.classList.toggle("stack", on && tall && $("act").clientHeight + ($("next").hidden ? 0 : 66) >= 320);
+    g.classList.toggle("stack", on && tall && $("act").clientHeight >= 320);
     if (on && !liveRun) {
       liveRun = true;
       requestAnimationFrame(liveView2);
@@ -2890,12 +3169,12 @@ if (typeof module !== "undefined") module.exports = Vision;
     if (e.type === "cleared" && !S.over && (S.turn.over || S.turn.darts.length || S.legWin !== null)) nextTurn2();
     if (e.type === "unknown" && cam.st !== "unknown") say2("Fléchette mal vue");
     if (e.type === "moved" && cam.st !== "moved") say2("La caméra a bougé");
-    if (cam.st !== e.type) {
+    if (cam.st !== e.type || stuck() !== ($("cambtn").textContent === "Passer")) {
       cam.st = e.type;
       camText2();
     }
   };
-  var seg = seg2, drawHome = drawHome2, newGame = newGame2, launch = launch2, show = show2, boardSVG = boardSVG2, dotFor = dotFor2, update = update2, drawKeys = drawKeys2, avg = avg2, drawEnd = drawEnd2, addDart = addDart2, nextTurn = nextTurn2, openPad = openPad2, drawPad = drawPad2, pick = pick2, drawPast = drawPast2, say = say2, unlockVoice = unlockVoice2, announce = announce2, announceEnd = announceEnd2, speakTurn = speakTurn2, camText = camText2, layout = layout2, liveView = liveView2, stopCam = stopCam2, camHelp = camHelp2, defPts = defPts2, drawKind = drawKind2, grab = grab2, autoFit = autoFit2, pose = pose2, hint = hint2, loopView = loopView2, watch = watch2, seen = seen2;
+  var seg = seg2, drawHome = drawHome2, newGame = newGame2, launch = launch2, show = show2, boardSVG = boardSVG2, spotsOf = spotsOf2, heatGrid = heatGrid2, heatColor = heatColor2, plainBoard = plainBoard2, paintHeat = paintHeat2, drawMaps = drawMaps2, refreshMaps = refreshMaps2, update = update2, drawKeys = drawKeys2, avg = avg2, drawEnd = drawEnd2, addDart = addDart2, nextTurn = nextTurn2, arm = arm2, openPad = openPad2, drawPad = drawPad2, pick = pick2, drawPast = drawPast2, say = say2, unlockVoice = unlockVoice2, announce = announce2, announceEnd = announceEnd2, speakTurn = speakTurn2, camText = camText2, layout = layout2, liveView = liveView2, stopCam = stopCam2, camHelp = camHelp2, defPts = defPts2, drawKind = drawKind2, grab = grab2, autoFit = autoFit2, pose = pose2, hint = hint2, loopView = loopView2, watch = watch2, seen = seen2;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
   const store = { get(k, d) {
@@ -2996,6 +3275,29 @@ if (typeof module !== "undefined") module.exports = Vision;
     show2("game");
     update2();
   };
+  const G = 108, CELL = 4;
+  const RAMP = [[0, 120, 20, 20, 0], [0.18, 178, 34, 30, 0.62], [0.45, 240, 100, 20, 0.85], [0.72, 255, 190, 40, 0.94], [1, 255, 250, 215, 1]];
+  const LUT = Array.from({ length: 256 }, (_, i) => heatColor2(i / 255));
+  let plain = {};
+  const dartsOf = (side, pi) => [...S.log.filter((q) => q.side === side && q.pi === pi).flatMap((q) => q.darts), ...S.cur === side && S.pi === pi ? S.turn.darts : []].filter((d) => d.i >= 0);
+  $("heat").onclick = $("heatb").onclick = $("draw").onclick = () => {
+    closePad();
+    $("maps").hidden = false;
+    $("maps").scrollTop = 0;
+    refreshMaps2();
+    arm2();
+  };
+  $("mapsx").onclick = () => {
+    $("maps").hidden = true;
+    arm2();
+  };
+  addEventListener("resize", () => {
+    if (S && !$("game").hidden) refreshMaps2();
+  });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {
+    plain = {};
+    if (S && !$("game").hidden) refreshMaps2();
+  });
   $("hero").insertAdjacentHTML("afterbegin", boardSVG2());
   const lab = (d) => !d.m ? "0" : d.n === 25 ? d.m === 2 ? "BULL" : "25" : ["", "", "D", "T"][d.m] + d.n;
   const MK = ["", '<path d="M4 20L20 4"/>', '<path d="M4 20L20 4M4 4l16 16"/>', '<path d="M6.5 17.5l11-11m-11 0l11 11"/><circle cx="12" cy="12" r="10"/>'];
@@ -3014,7 +3316,8 @@ if (typeof module !== "undefined") module.exports = Vision;
   const byHits = (c) => ["cricket", "killer", "clock"].includes(c.mode);
   const rate = (t, c) => !t.darts ? "" : byHits(c) ? Math.round(t.hits / t.darts * 100) + " %" : (t.pts / t.darts * 3).toFixed(1).replace(".", ",");
   $("undo").onclick = $("endundo").onclick = () => {
-    game.ev.pop();
+    const e = game.ev.pop();
+    if ((e == null ? void 0 : e.t) === "n" && game.ev.length && game.ev[game.ev.length - 1].t === "d") game.ev.pop();
     closePad();
     update2();
   };
@@ -3025,13 +3328,13 @@ if (typeof module !== "undefined") module.exports = Vision;
     absorb();
     addDart2({ n: 0, m: 0 });
   };
-  $("next").onclick = () => {
-    if (cam.on) cam.trk.force = true;
-    nextTurn2();
-  };
+  let autoT = 0, overAt = 0;
+  const waiting = () => S && !S.over && (S.turn.over || S.legWin !== null);
+  const stuck = () => cam.on && waiting() && overAt && Date.now() - overAt > 12e3;
   $("quit").onclick = () => {
     closePad();
-    $("past").hidden = true;
+    $("past").hidden = $("maps").hidden = true;
+    clearTimeout(autoT);
     show2("home");
   };
   $("endhome").onclick = () => show2("home");
@@ -3058,6 +3361,7 @@ if (typeof module !== "undefined") module.exports = Vision;
     $("pad").hidden = true;
     edit = -1;
     slot = null;
+    arm2();
   };
   $("warnno").onclick = closePad;
   const turnsNow = () => S.turn.darts.length ? [...S.log, { ...S.turn, name: S.player, round: S.round, leg: S.legNo, at: game.ev.length - 1 }] : S.log;
@@ -3066,10 +3370,11 @@ if (typeof module !== "undefined") module.exports = Vision;
     drawPast2();
     $("past").hidden = false;
     $("past").scrollTop = 0;
+    arm2();
   };
   $("pastx").onclick = () => {
-    closePad();
     $("past").hidden = true;
+    closePad();
   };
   $("turns").onclick = (e) => {
     const b = e.target.closest("button");
@@ -3210,7 +3515,12 @@ if (typeof module !== "undefined") module.exports = Vision;
   addEventListener("resize", () => {
     if (S && !$("game").hidden) layout2();
   });
-  $("cambtn").onclick = $("barcam").onclick = () => openCalib();
+  $("cambtn").onclick = $("barcam").onclick = () => {
+    if (stuck()) {
+      cam.trk.force = true;
+      nextTurn2();
+    } else openCalib();
+  };
   $("cer").onclick = () => {
     $("camerr").hidden = true;
     openCalib();
@@ -3220,6 +3530,8 @@ if (typeof module !== "undefined") module.exports = Vision;
   };
   async function openCalib() {
     closePad();
+    $("maps").hidden = true;
+    clearTimeout(autoT);
     clearTimeout(cam.timer);
     cam.on = false;
     try {

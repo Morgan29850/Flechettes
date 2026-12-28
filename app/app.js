@@ -104,16 +104,94 @@ function boardSVG(dots = '', dim = false) {
   });
   return `<svg viewBox="-212 -212 424 424" aria-hidden="true" font-size="24" font-weight="600" text-anchor="middle" fill="#f2e6c8"><circle r="211" fill="#171614"/><g ${dim ? 'opacity=".9"' : ''}>${s}</g><circle r="15.9" fill="#0f7a4e"/><circle r="6.6" fill="#d62f33"/>${dots}</svg>`;
 }
-function dotFor(d, i) {
-  let x = d.x, y = d.y;
-  if (x === undefined) {
-    if (!d.m) return '';
-    const a = Engine.ORDER.indexOf(d.n) * Math.PI / 10, r = d.n === 25 ? (d.m === 2 ? 0 : 11) : [0, 135, 165, 102][d.m];
-    x = r * Math.sin(a) + (i - 1) * 6; y = -r * Math.cos(a);
-  }
-  const R = Math.hypot(x, y); if (R > 200) { x *= 200 / R; y *= 200 / R; }
-  return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13" fill="#ffe14d" stroke="#171614" stroke-width="4"/><text x="${x.toFixed(1)}" y="${(y + 7).toFixed(1)}" font-size="20" fill="#171614">${i + 1}</text>`;
+
+// ---------- Cartes de chaleur ----------
+// Points où placer une fléchette (mm). Avec la caméra : la position vue. À la main : on ne connaît que la case,
+// donc la chaleur est répartie sur toute cette case.
+function spotsOf(d) {
+  if (d.x !== undefined) return [[d.x, d.y, 1]];
+  if (!d.m) return [];
+  if (d.n === 25) return d.m === 2 ? [[0, 0, 1]] : [0, 1, 2, 3, 4, 5].map(k => [11 * Math.cos(k * Math.PI / 3), 11 * Math.sin(k * Math.PI / 3), 1 / 6]);
+  const a = Engine.ORDER.indexOf(d.n) * 18, out = [], add = (r, o, w) => { const t = (a + o) * Math.PI / 180; out.push([r * Math.sin(t), -r * Math.cos(t), w]); };
+  if (d.m > 1) for (const o of [-5, 0, 5]) add(d.m === 2 ? 166 : 103, o, 1 / 3);
+  else { for (const r of [120, 135, 150]) for (const o of [-5, 0, 5]) add(r, o, .08); for (const [r, w] of [[40, .05], [60, .1], [82, .13]]) add(r, 0, w); }
+  return out;
 }
+const G = 108, CELL = 4;                         // grille de 108 × 108 cases de 4 mm
+function heatGrid(darts) {
+  const g = new Float32Array(G * G), s2 = 2 * 11 * 11;
+  for (const d of darts) for (const [x, y, w] of spotsOf(d)) {
+    const cx = x / CELL + G / 2, cy = y / CELL + G / 2;
+    for (let j = Math.max(0, cy - 9 | 0); j < Math.min(G, cy + 10); j++) for (let i = Math.max(0, cx - 9 | 0); i < Math.min(G, cx + 10); i++) {
+      const dx = (i + .5 - cx) * CELL, dy = (j + .5 - cy) * CELL; g[j * G + i] += w * Math.exp(-(dx * dx + dy * dy) / s2);
+    }
+  }
+  return g;
+}
+// Du rouge sombre au presque blanc ; la transparence laisse voir la cible là où il y a peu de fléchettes.
+const RAMP = [[0, 120, 20, 20, 0], [.18, 178, 34, 30, .62], [.45, 240, 100, 20, .85], [.72, 255, 190, 40, .94], [1, 255, 250, 215, 1]];
+function heatColor(t) {
+  let k = 1; while (k < RAMP.length - 1 && t > RAMP[k][0]) k++;
+  const a = RAMP[k - 1], b = RAMP[k], f = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))); return [1, 2, 3, 4].map(i => a[i] + (b[i] - a[i]) * f);
+}
+const LUT = Array.from({length:256}, (_, i) => heatColor(i / 255));
+let plain = {};                                  // fond de cible assombri, dessiné une fois par taille
+function plainBoard(px) {
+  if (plain[px]) return plain[px];
+  if (Object.keys(plain).length > 6) plain = {};
+  const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'); g.scale(px / 424, px / 424); g.translate(212, 212);
+  const disc = (r, f) => { g.fillStyle = f; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); }; disc(211, '#12110f');
+  Engine.ORDER.forEach((n, i) => {
+    const a = (i * 18 - 99) * Math.PI / 180, b = a + Math.PI / 10, e = i % 2 === 0;
+    const sec = (r0, r1, f) => { g.fillStyle = f; g.beginPath(); g.arc(0, 0, r1, a, b); g.arc(0, 0, r0, b, a, true); g.closePath(); g.fill(); g.strokeStyle = '#12110f'; g.lineWidth = 1; g.stroke(); };
+    sec(16, 171, e ? '#24211e' : '#5a5342'); sec(97, 108, e ? '#6a2a2a' : '#23503d'); sec(160, 171, e ? '#6a2a2a' : '#23503d');
+    g.fillStyle = '#d8ccb0'; g.font = '600 25px "Barlow Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const m = (i * 18 - 90) * Math.PI / 180; g.fillText(n, 191 * Math.cos(m), 191 * Math.sin(m) + 1);
+  });
+  disc(16, '#23503d'); disc(6.6, '#6a2a2a');
+  return plain[px] = c;
+}
+function paintHeat(cv, darts, max, now) {
+  const b = cv.getBoundingClientRect(), dp = Math.min(2, devicePixelRatio || 1), W = Math.round(b.width * dp), H = Math.round(b.height * dp), px = Math.min(W, H);
+  if (px < 20) return; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const g = cv.getContext('2d'), ox = (W - px) / 2, oy = (H - px) / 2; g.clearRect(0, 0, W, H); g.drawImage(plainBoard(px), ox, oy);
+  const h = heatGrid(darts); max = max || Math.max(1.6, h.reduce((a, v) => Math.max(a, v), 0));
+  const t = document.createElement('canvas'); t.width = t.height = G; const tc = t.getContext('2d'), im = tc.createImageData(G, G);
+  for (let i = 0; i < h.length; i++) { const q = LUT[Math.min(255, Math.pow(h[i] / max, .6) * 255 | 0)]; im.data[i*4] = q[0]; im.data[i*4+1] = q[1]; im.data[i*4+2] = q[2]; im.data[i*4+3] = h[i] / max < .004 ? 0 : q[3] * 255; }
+  tc.putImageData(im, 0, 0);
+  const k = px / 424, z = G * CELL * k; g.save(); g.beginPath(); g.arc(ox + px / 2, oy + px / 2, 211 * k, 0, 7); g.clip(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(t, ox + px / 2 - z / 2, oy + px / 2 - z / 2, z, z); g.restore();
+  (now || []).forEach((d, i) => {                // fléchettes du tour en cours
+    const s = spotsOf(d); if (!s.length) return;
+    let x = 0, y = 0; if (d.x === undefined && d.m === 1 && d.n !== 25) [x, y] = s[4]; else if (d.n === 25 && d.m === 1 && d.x === undefined) [x, y] = s[0]; else if (s.length === 3) [x, y] = s[1]; else [x, y] = s[0];
+    const R = Math.hypot(x, y); if (R > 200) { x *= 200 / R; y *= 200 / R; }
+    const X = ox + px / 2 + (x + (d.x === undefined ? (i - 1) * 7 : 0)) * k, Y = oy + px / 2 + y * k, r = Math.max(7 * dp, 13 * k);
+    g.fillStyle = '#fff'; g.strokeStyle = '#171614'; g.lineWidth = r * .28; g.beginPath(); g.arc(X, Y, r, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#171614'; g.font = `700 ${r * 1.5}px "Barlow Condensed",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(i + 1, X, Y + r * .08);
+  });
+}
+// Toutes les fléchettes réellement lancées par un joueur depuis le début de la partie.
+const dartsOf = (side, pi) => [...S.log.filter(q => q.side === side && q.pi === pi).flatMap(q => q.darts), ...(S.cur === side && S.pi === pi ? S.turn.darts : [])].filter(d => d.i >= 0);
+function drawMaps(box) {
+  const P = S.sides.flatMap((s, i) => s.players.map((n, pi) => ({n, d:dartsOf(i, pi)}))), open = box.querySelector('.wide'), was = open ? open.dataset.k : -1, land = innerWidth > innerHeight;
+  box.className = 'heats n' + P.length; box.style.setProperty('--c', P.length === 1 ? 1 : land || innerWidth > 700 ? Math.min(P.length, P.length === 4 && innerWidth < 700 ? 2 : 3) : 2);
+  box.innerHTML = P.map((p, k) => {
+    const cnt = {}; p.d.forEach(d => { if (d.m) { const t = lab(d); cnt[t] = (cnt[t] || 0) + 1; } });
+    const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0], out = p.d.filter(d => !d.m).length, n = p.d.length;
+    return `<button class="ht ${+was === k ? 'wide' : ''}" data-k="${k}"><canvas></canvas><b>${esc(p.n)}</b><span>${n} fléchette${n > 1 ? 's' : ''}${out ? `, ${out} ratée${out > 1 ? 's' : ''}` : ''}</span><span>${top && top[1] > 1 ? `Le plus touché : ${top[0]} (${top[1]} fois)` : '&nbsp;'}</span></button>`;
+  }).join('');
+  // Même échelle pour tous : la part des fléchettes de chacun, pour comparer même si l'un a plus lancé.
+  const share = P.map(p => heatGrid(p.d).reduce((a, v) => Math.max(a, v), 0) / Math.max(1, p.d.length)), top = Math.max(...share, .0001);
+  const tip = box.parentNode.querySelector('.hint'); if (tip) tip.textContent = 'Plus c’est clair, plus il y a de fléchettes.' + (P.length > 1 ? ' Touchez une carte pour l’agrandir.' : '');
+  const paint = () => box.querySelectorAll('canvas').forEach((c, k) => paintHeat(c, P[k].d, Math.max(1.6, top * P[k].d.length)));
+  paint(); box.onclick = e => { const b = e.target.closest('.ht'); if (!b || P.length < 2) return; const on = b.classList.contains('wide'); box.querySelectorAll('.ht').forEach(q => q.classList.remove('wide')); if (!on) b.classList.add('wide'); paint(); if (!on) b.scrollIntoView({block:'nearest'}); };
+}
+function refreshMaps() {
+  if (!cam.on && !$('game').hidden) paintHeat($('draw'), dartsOf(S.cur, S.pi), 0, S.turn.darts);
+  if (!$('maps').hidden) drawMaps($('mapsl')); if (!$('end').hidden) drawMaps($('endl'));
+}
+$('heat').onclick = $('heatb').onclick = $('draw').onclick = () => { closePad(); $('maps').hidden = false; $('maps').scrollTop = 0; refreshMaps(); arm(); };
+$('mapsx').onclick = () => { $('maps').hidden = true; arm(); };
+addEventListener('resize', () => { if (S && !$('game').hidden) refreshMaps(); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { plain = {}; if (S && !$('game').hidden) refreshMaps(); });
+
 $('hero').insertAdjacentHTML('afterbegin', boardSVG());
 
 // ---------- Affichage de partie ----------
@@ -144,11 +222,9 @@ function update() {
   if (c.mode === 'shanghai') sub = `Visez le ${S.round}`;
   if (done) { big = S.legWin.length > 1 ? 'Égalité' : S.limit && S.sides.length < 2 ? 'Terminé' : 'Gagné'; txt = true; sub = S.legWin.map(i => S.sides[i].name).map(esc).join(' et '); }
   $('big').textContent = big; $('big').classList.toggle('txt', txt); $('sub').innerHTML = sub;
-  $('draw').innerHTML = boardSVG(T.darts.map(dotFor).join(''));
-  // Finish proposés : le plus simple en grand, les variantes dessous.
-  $('fin').hidden = !fins.length; const way = f => f.map(lab).join(' · ');
-  $('fin').innerHTML = fins.length ? `<small>Finish possible</small><b>${way(fins[0])}</b>${fins.slice(1).map(f => `<span>ou ${way(f)}</span>`).join('')}` : '';
-  $('game').classList.toggle('fini', fins.length > 0); $('bd').hidden = !cam.on && fins.length > 0;
+  // Finish proposés : le plus simple en grand, les variantes à côté.
+  $('fin').hidden = !fins.length; const way = f => f.map(lab).join('·');
+  $('fin').innerHTML = fins.length ? `<small>Finish</small><b>${way(fins[0])}</b>${fins.slice(1).map(f => `<span>${way(f)}</span>`).join('')}` : '';
   $('game').classList.toggle('tab', c.mode === 'cricket');
   const pct = byHits(c), live = avg(s, S.pi) || (pct ? '0 %' : '0,0');
   $('slots').innerHTML = [0, 1, 2].map(i => { const d = T.darts[i]; return `<button data-s="${i}" class="${d?.alt?.length ? 'doubt' : ''} ${i === T.darts.length && !T.over ? 'now' : ''}" aria-label="Fléchette ${i + 1}${d ? ' : ' + lab(d) : ''}" ${d || i === T.darts.length && !T.over ? '' : 'disabled'}>${d ? lab(d) + (d.alt?.length ? '<small>à vérifier</small>' : '') : '–'}</button>`; }).join('') + `<div>${live}<small>${pct ? 'touchées' : 'moyenne'}</small>${pct ? '' : `<small>ce tour : ${T.pts}</small>`}</div>`;
@@ -166,12 +242,11 @@ function update() {
       const a = avg(q); return `<div class="row ${i === S.cur ? 'me' : ''} ${c.mode === 'killer' && !q.lives ? 'out' : ''}"><span class="n">${esc(q.name)}</span><small>${q.killer ? 'killer · ' : ''}${a && !byHits(c) ? 'moy. ' : ''}${a}</small>${v}</div>`;
     }).join('');
   }
-  $('next').hidden = cam.on && !(T.over || done); $('next').disabled = S.over; $('next').classList.toggle('soft', !(T.over || done)); drawKeys(); $('btns').classList.toggle('over', T.over || done);
-  $('next').textContent = done ? 'Manche suivante' : S.sides.length > 1 ? 'Joueur suivant' : 'Tour suivant';
+  drawKeys();
   $('undo').disabled = !game.ev.length; if (!$('past').hidden) drawPast(); $('miss').disabled = $('kb').disabled = T.over || done;
   $('end').hidden = !S.over;
   if (S.over) drawEnd(); else if (game.done) { game.done = false; saveGame(); store.set('hist', store.get('hist', []).filter(h => h.id !== game.id)); }
-  camText(); layout();
+  camText(); layout(); refreshMaps(); arm();
 }
 // ---------- Clavier permanent (sans caméra) ----------
 let kmul = 1;
@@ -217,12 +292,27 @@ function addDart(d) {
 }
 function nextTurn() { if (S.over) return; game.ev.push({t:'n'}); update(); if (S.over) announceEnd(); else speakTurn(); }
 $('undo').onclick = $('endundo').onclick = () => {
-  game.ev.pop(); closePad(); update();
+  // Le passage au joueur suivant est automatique : l'annuler annule aussi la fléchette d'avant.
+  const e = game.ev.pop(); if (e?.t === 'n' && game.ev.length && game.ev[game.ev.length - 1].t === 'd') game.ev.pop();
+  closePad(); update();
 };
 const absorb = () => { if (cam.on && cam.st === 'unknown') cam.trk.absorb(); };   // fléchette mal vue, saisie à la main
 $('miss').onclick = () => { absorb(); addDart({n:0, m:0}); };
-$('next').onclick = () => { if (cam.on) cam.trk.force = true; nextTurn(); };
-$('quit').onclick = () => { closePad(); $('past').hidden = true; show('home'); };
+// Passage automatique au joueur suivant : après un court délai, le temps de voir le tour (plus long en fin de manche).
+// Avec la caméra, c'est le retrait des fléchettes qui fait passer, sauf si aucune n'est plantée.
+let autoT = 0, overAt = 0;
+const waiting = () => S && !S.over && (S.turn.over || S.legWin !== null);
+function arm() {
+  clearTimeout(autoT); $('act').classList.remove('bascule');
+  if (!waiting()) { overAt = 0; return; }
+  overAt = overAt || Date.now();
+  if ($('game').hidden || ['pad', 'past', 'maps'].some(i => !$(i).hidden)) return;           // une correction est en cours
+  if (cam.on && (cam.trk.onBoard || cam.trk.removing)) return;
+  const t = S.legWin !== null ? 3500 : 1500; $('act').style.setProperty('--t', t + 'ms'); void $('act').offsetWidth; $('act').classList.add('bascule');
+  autoT = setTimeout(() => { if (waiting()) nextTurn(); }, t);
+}
+const stuck = () => cam.on && waiting() && overAt && Date.now() - overAt > 12000;            // retrait non vu par la caméra
+$('quit').onclick = () => { closePad(); $('past').hidden = $('maps').hidden = true; clearTimeout(autoT); show('home'); };
 $('endhome').onclick = () => show('home');
 $('again').onclick = () => {
   const c = JSON.parse(JSON.stringify(game.cfg)); c.sides.push(c.sides.shift());
@@ -239,7 +329,7 @@ function openPad(i, past) {
   $('padt').textContent = d ? `Corriger la fléchette ${i + 1} (${lab(d)})` : `Fléchette ${i + 1}`;
   $('alts').innerHTML = (d?.alt || []).map((a, k) => `<button data-a="${k}">${lab(a)}</button>`).join('') + (d?.alt?.length ? `<button data-a="ok">${lab(d)} est juste</button>` : '');
   $('alts').onclick = e => { const b = e.target.closest('button'); if (b) pick(b.dataset.a === 'ok' ? d : d.alt[b.dataset.a]); };
-  drawPad(); $('pad').hidden = false;
+  drawPad(); $('pad').hidden = false; arm();
 }
 function drawPad() {
   seg($('mult'), [[1, 'Simple'], [2, 'Double'], [3, 'Triple']], mul, v => { mul = v; drawPad(); });
@@ -258,15 +348,15 @@ function pick(d) {
   } else { absorb(); addDart({n:d.n, m:d.m}); if (S.turn.over || S.over || cam.on) closePad(); else openPad(S.turn.darts.length); }
 }
 const calm = () => { $('warn').hidden = true; for (const k of ['mult', 'nums', 'alts']) $(k).hidden = false; };
-const closePad = () => { $('pad').hidden = true; edit = -1; slot = null; };
+const closePad = () => { $('pad').hidden = true; edit = -1; slot = null; arm(); };
 $('warnno').onclick = closePad;
 const turnsNow = () => S.turn.darts.length ? [...S.log, {...S.turn, name:S.player, round:S.round, leg:S.legNo, at:game.ev.length - 1}] : S.log;
 function drawPast() {
   const all = turnsNow();
   $('turns').innerHTML = !all.length ? '<p>Aucune fléchette lancée pour l’instant.</p>' : all.map((q, k) => `<div class="trn"><span>${esc(q.name)}<small>${k === S.log.length ? 'en cours, ' : ''}${S.cfg.legs > 1 || S.cfg.sets > 1 ? `manche ${q.leg}, ` : ''}tour ${q.round}</small></span>${[0, 1, 2].map(i => { const d = q.darts[i]; return d ? `<button data-k="${k}" data-i="${i}" class="${d.alt?.length ? 'doubt' : ''}" aria-label="${esc(q.name)}, tour ${q.round}, fléchette ${i + 1} : ${lab(d)}">${lab(d)}</button>` : '<i></i>'; }).join('')}<b>${q.bust ? 0 : q.darts.reduce((a, d) => a + d.n * d.m, 0)}</b></div>`).reverse().join('');
 }
-$('back').onclick = $('endfix').onclick = () => { closePad(); drawPast(); $('past').hidden = false; $('past').scrollTop = 0; };
-$('pastx').onclick = () => { closePad(); $('past').hidden = true; };
+$('back').onclick = $('endfix').onclick = () => { closePad(); drawPast(); $('past').hidden = false; $('past').scrollTop = 0; arm(); };
+$('pastx').onclick = () => { $('past').hidden = true; closePad(); };
 $('turns').onclick = e => { const b = e.target.closest('button'); if (b) openPad(+b.dataset.i, turnsNow()[+b.dataset.k]); };
 $('padx').onclick = closePad; $('kb').onclick = () => openPad(S.turn.darts.length);
 $('slots').onclick = e => { const b = e.target.closest('button'); if (b) openPad(+b.dataset.s); };
@@ -310,7 +400,7 @@ function camText() {
   if (!S) return;
   let t = TXT[cam.on ? cam.st : ''] || ''; const over = S.turn.over || S.legWin !== null;
   if (cam.on && over && cam.st !== 'moved') t = 'Retirez les fléchettes pour continuer';
-  $('camtxt').textContent = t; $('cambtn').textContent = cam.on ? 'Recaler' : 'Caméra';
+  $('camtxt').textContent = t; $('cambtn').textContent = stuck() ? 'Passer' : cam.on ? 'Recaler' : 'Caméra';
   $('dot').className = !cam.on ? '' : ['moved', 'unknown', 'big'].includes(cam.st) ? 'no' : ['motion', 'wait'].includes(cam.st) || over ? 'mv' : 'ok';
 }
 // Certains iPhone (iOS 16 et 17, depuis l'icône d'accueil) ne répondent jamais à la demande de caméra, sans erreur.
@@ -352,7 +442,7 @@ function layout() {
   g.classList.toggle('live', on); g.classList.toggle('man', !on); g.classList.toggle('zoom', on && zoom);
   $('live').hidden = $('zoom').hidden = !on; $('draw').hidden = on; $('zoom').textContent = zoom ? 'Réduire' : 'Agrandir';
   // En vertical : cible au-dessus des points s'il y a la place, sinon côte à côte.
-  g.classList.toggle('stack', on && tall && $('act').clientHeight + ($('next').hidden ? 0 : 66) >= 320);
+  g.classList.toggle('stack', on && tall && $('act').clientHeight >= 320);
   if (on && !liveRun) { liveRun = true; requestAnimationFrame(liveView); }
 }
 $('zoom').onclick = $('live').onclick = () => { zoom = !zoom; store.set('zoom', zoom); layout(); };
@@ -388,7 +478,7 @@ function liveView(now) {
   });
 }
 function stopCam() { clearTimeout(cam.timer); cam.on = false; cam.st = ''; cam.stream?.getTracks().forEach(t => t.stop()); cam.stream = null; layout(); }
-$('cambtn').onclick = $('barcam').onclick = () => openCalib();
+$('cambtn').onclick = $('barcam').onclick = () => { if (stuck()) { cam.trk.force = true; nextTurn(); } else openCalib(); };
 function camHelp(e) {
   const n = e?.name || 'Erreur', app = standalone();
   const [t, l] = n === 'NotAllowedError' || n === 'SecurityError' ? ['La caméra est refusée', [
@@ -410,7 +500,7 @@ function camHelp(e) {
 }
 $('cer').onclick = () => { $('camerr').hidden = true; openCalib(); }; $('cex').onclick = () => { $('camerr').hidden = true; };
 async function openCalib() {
-  closePad(); clearTimeout(cam.timer); cam.on = false; try { speechSynthesis.cancel(); } catch {}
+  closePad(); $('maps').hidden = true; clearTimeout(autoT); clearTimeout(cam.timer); cam.on = false; try { speechSynthesis.cancel(); } catch {}
   $('opening').hidden = false; $('opplay').hidden = true; $('oph').textContent = 'Si l’iPhone le demande, touchez « Autoriser ».'; $('video').classList.add('big');
   let err = null; try { await startCam(); } catch (e) { err = e; }
   $('opening').hidden = true; $('video').classList.remove('big');
@@ -534,7 +624,7 @@ function seen(e) {
   if (e.type === 'cleared' && !S.over && (S.turn.over || S.turn.darts.length || S.legWin !== null)) nextTurn();
   if (e.type === 'unknown' && cam.st !== 'unknown') say('Fléchette mal vue');
   if (e.type === 'moved' && cam.st !== 'moved') say('La caméra a bougé');
-  if (cam.st !== e.type) { cam.st = e.type; camText(); }
+  if (cam.st !== e.type || stuck() !== ($('cambtn').textContent === 'Passer')) { cam.st = e.type; camText(); }
 }
 
 // ---------- Démarrage ----------
